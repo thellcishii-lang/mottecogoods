@@ -418,7 +418,7 @@ els.forEach(function(el){io.observe(el)});
 
 <script>
 // 最後はここに出した画像を全部横に流す。トップなどに使った画像と商品の画像をまぜこぜに
-// 旅館・箱・ビュッフェ・袋・レジ・キット・箱の角度違い・袋の角度違い・箱の積み重ね・袋の並び・キット・女の子
+// 旅館・箱・ビュッフェ・袋・レジ・キット・串焼きのピタサンド・袋の角度違い・餃子・串焼きの焼き場・キット・女の子
 var blinds=document.getElementById('blinds'),flowTrack=document.createElement('div');
 flowTrack.id='flowTrack';
 var flowTop=document.querySelectorAll('#full .fullImg');
@@ -426,10 +426,10 @@ var flowAuto=document.querySelectorAll('#imagePanel .autoImg');
 var flowSrcs=[flowTop[0],document.querySelector('#imagePanel .box02Img'),
   flowTop[1],document.querySelector('#imagePanel .bag03Img'),
   flowTop[2],document.querySelector('#imagePanel .kit04Img'),
-  {src:'/images/flow-box-angles.webp',alt:'mottECOオリジナルクラフトボックス'},
+  {src:'/images/flow-pita.webp',alt:'串焼きのピタサンド'},
   {src:'/images/flow-bag-angles.webp',alt:'mottECOオリジナルクラフトバッグ'},
-  flowAuto[0],
-  {src:'/images/flow-bag-portrait.webp',alt:'mottECOオリジナルクラフトバッグ'},
+  {src:'/images/flow-gyoza.webp',alt:'餃子'},
+  {src:'/images/flow-grill.webp',alt:'串焼きの焼き場'},
   flowAuto[2],flowTop[3]];
 var flowPanels=[];
 flowSrcs.forEach(function(srcImg){
