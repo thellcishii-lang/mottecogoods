@@ -8,7 +8,7 @@
 :root{--paper:#f4efe8;--ink:#26303a;--sub:#7a6a5f;--line:#ddd0c2}
 body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;overflow-x:hidden}
 .mincho{font-family:"Shippori Mincho",serif}
-.scrub{height:7118.9svh;height:7118.9lvh;position:relative}
+.scrub{height:9532.9svh;height:9532.9lvh;position:relative}
 .sticky{position:sticky;top:0;height:100svh;height:100lvh;overflow:hidden;background:var(--paper)}
 .layer{position:absolute;inset:0;will-change:opacity,transform}
 .layer img{width:100%;height:100%;object-fit:cover;display:block}
@@ -418,13 +418,19 @@ els.forEach(function(el){io.observe(el)});
 
 <script>
 // 最後はここに出した画像を全部横に流す。トップなどに使った画像と商品の画像をまぜこぜに
-// 旅館・箱・ビュッフェ・袋・レジ・キット・女の子
+// 旅館・箱・ビュッフェ・袋・レジ・キット・箱の角度違い・袋の角度違い・箱の積み重ね・袋の並び・キット・女の子
 var blinds=document.getElementById('blinds'),flowTrack=document.createElement('div');
 flowTrack.id='flowTrack';
 var flowTop=document.querySelectorAll('#full .fullImg');
+var flowAuto=document.querySelectorAll('#imagePanel .autoImg');
 var flowSrcs=[flowTop[0],document.querySelector('#imagePanel .box02Img'),
   flowTop[1],document.querySelector('#imagePanel .bag03Img'),
-  flowTop[2],document.querySelector('#imagePanel .kit04Img'),flowTop[3]];
+  flowTop[2],document.querySelector('#imagePanel .kit04Img'),
+  {src:'/images/flow-box-angles.webp',alt:'mottECOオリジナルクラフトボックス'},
+  {src:'/images/flow-bag-angles.webp',alt:'mottECOオリジナルクラフトバッグ'},
+  flowAuto[0],
+  {src:'/images/flow-bag-portrait.webp',alt:'mottECOオリジナルクラフトバッグ'},
+  flowAuto[2],flowTop[3]];
 var flowPanels=[];
 flowSrcs.forEach(function(srcImg){
   var panel=document.createElement('div');panel.className='flowPanel';
@@ -435,10 +441,10 @@ blinds.appendChild(flowTrack);
 // 境目ごとに上端と下端のずれ（vw）を決め、隣同士で同じ境目を共有するので隙間なく繋がる
 function layoutFlow(){
   var vw=blinds.clientWidth/100,H=blinds.clientHeight,mobile=innerWidth<=640,
-  widths=mobile?[92,78,96,74,90,80,98]:[78,62,84,58,80,64,86],
-  slants=[0,14,-9,18,-13,8,-16,0],
-  poss=['100% 50%','50% 38%','100% 100%','50% 38%','50% 50%','50% 100%','50% 50%'],
-  zooms=[1.08,1.14,1.05,1.18,1.1,1.03,1.12],
+  widths=mobile?[92,78,96,74,90,80,84,76,94,72,88,98]:[78,62,84,58,80,64,72,60,76,58,70,86],
+  slants=[0,14,-9,18,-13,8,-16,10,-12,16,-8,12,0],
+  poss=['100% 50%','50% 38%','100% 100%','50% 38%','50% 50%','50% 100%','50% 65%','50% 60%','50% 35%','50% 40%','50% 100%','50% 50%'],
+  zooms=[1.08,1.14,1.05,1.18,1.1,1.03,1.06,1.08,1.1,1.12,1.03,1.12],
   xs=[0];
   widths.forEach(function(w){xs.push(xs[xs.length-1]+w)});
   flowPanels.forEach(function(panel,i){
@@ -448,7 +454,7 @@ function layoutFlow(){
     panel.style.left=left+'px';panel.style.width=(right-left)+'px';
     panel.style.clipPath='polygon('+(lt-left)+'px 0,'+(rt-left)+'px 0,'+(rb-left)+'px '+H+'px,'+(lb-left)+'px '+H+'px)';
     var im=panel.querySelector('img');
-    im.style.objectPosition=poss[i];im.style.transformOrigin=(i===5&&!mobile)?'50% 100%':'50% 50%';im.style.transform='scale('+zooms[i]+')';
+    im.style.objectPosition=poss[i];im.style.transformOrigin=((i===5||i===10)&&!mobile)?'50% 100%':'50% 50%';im.style.transform='scale('+zooms[i]+')';
   });
   flowTrack.style.width=(xs[xs.length-1]*vw)+'px';
 }
@@ -518,9 +524,9 @@ function autoLoop(){
 function render(){
   kitSrc();
   var scrub=document.getElementById('scrub'),r=scrub.getBoundingClientRect(),
-  vhPx=viewHeight(),scrollVh=Math.max(0,Math.min(7018.9,-r.top/vhPx*100));
+  vhPx=viewHeight(),scrollVh=Math.max(0,Math.min(9432.9,-r.top/vhPx*100));
   // 最初の画面から画像へのフェード（p .02-.13）は513vh。最初の画像の長さは変えず、以降の区間もそのまま
-  var pts=[[0,0],[19,0.02],[532.0,0.13],[1877.5,0.248],[2037.1,0.261],[2806.7,0.306],[2977.7,0.316],[3285.5,0.32],[3541.9,0.41],[3826.9,0.46],[4282.9,0.54],[4425.4,0.59],[4881.4,0.67],[5023.9,0.72],[5479.9,0.8],[5622.4,0.85],[6648.4,0.97],[6733.9,1],[7018.9,1]],p=1;
+  var pts=[[0,0],[19,0.02],[532.0,0.13],[1877.5,0.248],[2037.1,0.261],[2806.7,0.306],[2977.7,0.316],[3285.5,0.32],[3541.9,0.41],[4396.9,0.46],[4852.9,0.54],[5280.4,0.59],[5736.4,0.67],[6163.9,0.72],[6619.9,0.8],[7047.4,0.85],[9147.4,1],[9432.9,1]],p=1;
   for(var i=1;i<pts.length;i++){if(scrollVh<=pts[i][0]){p=pts[i-1][1]+(pts[i][1]-pts[i-1][1])*(scrollVh-pts[i-1][0])/(pts[i][0]-pts[i-1][0]);break}}
   barFill.style.width=(p*100)+'%';
   // 1→2 モノトーンから全面画像へフェード
@@ -666,16 +672,18 @@ function render(){
     texts[j].style.transform='translateY('+((1-to)*30)+'px)';
   }
   // 04の次、最後はここに出した画像を全部、スクラブで横に流す
-  var d=seg(p,0.85,0.97);
+  // 横流れはp換算ではなくスクロール量そのもので進める。p換算だと最後の区間だけ
+  // 換算率が上がって、最後の所がヒュンと速く動いてしまうため、最後まで同じ速さにする
+  var d=seg(scrollVh,7047.4,8073.4);
   blinds.style.opacity=ease(d);blinds.style.visibility=d>0?'visible':'hidden';
   shade.style.opacity=ease(d);
   if(d>=1){split.style.visibility='hidden'}
-  var flowQ=seg(p,0.85,1.0),
+  var flowQ=seg(scrollVh,7047.4,9147.4),
   flowMax=Math.max(0,flowTrack.scrollWidth-blinds.clientWidth);
   flowTrack.style.transform='translateX('+(-flowQ*flowMax)+'px)';
   // ブラインドの後、文字が浮かび上がる。「お店もお客様も」の最後の所は、
   // 文字が出切った後も285vh分そのまま止まってから、商品一覧へ進む
-  var e=ease(seg(p,0.95,1.0));
+  var e=ease(seg(scrollVh,8719.4,9147.4));
   blindText.style.opacity=e;blindText.style.transform='translateY('+((1-e)*44)+'px)';
 }
 var ticking=false;
