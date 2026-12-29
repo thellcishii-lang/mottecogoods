@@ -18,6 +18,16 @@ a{color:#c33d1d}
 .foot a{color:#6b5d4f;margin-right:18px}
 @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 .wrap>*{animation:rise .9s ease both}
+@media (max-width:640px){
+.wrap{padding:40px 18px 64px}
+table{background:transparent}
+tr{display:block;border:1px solid #e3d7c3;background:#fffdf8;margin:0 0 14px}
+th,td{display:block;width:auto;border:none;padding:10px 14px}
+th{background:#f1e8d8}
+td+td{border-top:1px solid #eee3d0}
+.ext tr:first-child{display:none}
+.ext td:first-child{font-weight:700;background:#f1e8d8}
+}
 </style><link rel="canonical" href="https://mottecogoods.com/legal/privacy">
 <meta property="og:title" content="プライバシーポリシー｜mottECOgoods.com">
 <meta property="og:description" content="mottECOgoods.comのプライバシーポリシー。利用者情報の収集、利用目的、外部送信について。">
@@ -44,9 +54,9 @@ a{color:#c33d1d}
 <p>上記の目的以外には使用しません。取得した情報を、宣伝・勧誘のためのメール送信に使うことはありません。</p>
 <h2>3. 外部送信と業務委託</h2>
 <p>本サイトの運営者はthe合同会社です。本サイトの運営にあたり、次の外部サービスを利用しており、利用に伴って情報の一部が各提供者に送信・保管されます。</p>
-<table><tr><th>サービス</th><th>提供者</th><th>送信・保管される情報と目的</th></tr>
+<table class="ext"><tr><th>サービス</th><th>提供者</th><th>送信・保管される情報と目的</th></tr>
 <tr><td>Vercel（本サイトの配信）</td><td>Vercel Inc.（米国）</td><td>アクセスログ（IPアドレス、閲覧日時、閲覧したページ、ブラウザの情報等。サイトの配信・運用）</td></tr>
-<tr><td>じぶんでサイト作成（フォーム受付システム）</td><td>Everyone's合同会社</td><td>フォームの入力内容（受付・保管・当社への通知・自動返信メールの送信）。Everyone's合同会社はフォーム受付システムの提供者であり、本サイトの運営者ではありません</td></tr>
+<tr><td>じぶんでサイト作成（フォーム受付システム）</td><td>the合同会社</td><td>フォームの入力内容（受付・保管・当社への通知・自動返信メールの送信）。the合同会社は本サイトの運営者であり、フォーム受付システムの提供者でもあります</td></tr>
 <tr><td>Google Firebase</td><td>Google LLC（米国）</td><td>フォーム入力内容の保管基盤、画像等の配信に伴うアクセスログ（IPアドレス等）</td></tr>
 <tr><td>Googleアナリティクス4</td><td>Google LLC（米国）</td><td>Cookie等の識別子、IPアドレス、閲覧したページ、ブラウザの情報（アクセス状況の把握・サイト改善）</td></tr><tr><td>Google Fonts</td><td>Google LLC（米国）</td><td>IPアドレス、ブラウザの情報（文字フォントの配信）</td></tr></table>
 <p>Googleのプライバシーポリシーは <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">https://policies.google.com/privacy</a>、Googleアナリティクスのオプトアウトは <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">https://tools.google.com/dlpage/gaoptout</a>、Vercelのプライバシーポリシーは <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener">https://vercel.com/legal/privacy-policy</a> をご覧ください。米国にあるサーバーへ情報が移転される場合があります。</p>
