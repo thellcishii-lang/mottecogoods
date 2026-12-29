@@ -1,0 +1,29 @@
+{
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": ".",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/craft-box",
+      "destination": "/products/craftbox",
+      "permanent": true
+    },
+    {
+      "source": "/craft-bag",
+      "destination": "/products/craftbag",
+      "permanent": true
+    },
+    {
+      "source": "/startup-kit",
+      "destination": "/products/startup-kit",
+      "permanent": true
+    },
+    {
+      "source": "/products/sample-kit",
+      "destination": "/products/startup-kit",
+      "permanent": true
+    }
+  ]
+}
