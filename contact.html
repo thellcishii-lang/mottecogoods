@@ -8,8 +8,8 @@
 :root{--paper:#f4efe8;--ink:#26303a;--sub:#7a6a5f;--line:#ddd0c2}
 body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;overflow-x:hidden}
 .mincho{font-family:"Shippori Mincho",serif}
-.scrub{height:7118.9svh;position:relative}
-.sticky{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--paper)}
+.scrub{height:7118.9svh;height:7118.9lvh;position:relative}
+.sticky{position:sticky;top:0;height:100svh;height:100lvh;overflow:hidden;background:var(--paper)}
 .layer{position:absolute;inset:0;will-change:opacity,transform}
 .layer img{width:100%;height:100%;object-fit:cover;display:block}
 /* 1 モノトーン開幕 */
@@ -135,23 +135,23 @@ footer{padding:34px 22px;text-align:center;font-size:12px;color:var(--sub);borde
 #textPanel{height:100%}
 /* 文字は斜めの境目に沿って回り込ませ、画像の下に隠れないようにする。
    画像の形そのものを回り込みの形にして、行ごとに空いている側へ文字を寄せる */
-.splitText{--dy:min(28.87vw,calc(var(--viewH,100svh)*0.15));display:block;width:100%;height:100%;padding:0 20px}
+.splitText{--dy:min(28.87vw,calc(var(--viewH,100lvh)*0.15));display:block;width:100%;height:100%;padding:0 20px}
 .splitText:before{content:"";float:left;width:100%;height:100%;shape-margin:12px}
 /* 1つ目は上画像・右下がり。左の空いている三角へ文字を入れるため、回り込みは右へ浮かせる
    （左へ浮かせると斜めの最下点まで押し下げられ、長い文が下で切れる） */
-.splitText:nth-child(1):before{float:right;shape-outside:polygon(0 0,100% 0,100% calc(var(--viewH,100svh)*0.6 + var(--dy)),0 calc(var(--viewH,100svh)*0.6 - var(--dy)))}
+.splitText:nth-child(1):before{float:right;shape-outside:polygon(0 0,100% 0,100% calc(var(--viewH,100lvh)*0.6 + var(--dy)),0 calc(var(--viewH,100lvh)*0.6 - var(--dy)))}
 /* 02は回り込みの形だと、本文の2行目・価格・注文ボタンが画像の下へ押し下げられて見えなくなる。
    02だけ回り込みを外し、文字は斜めの境目の上に普通に置く */
 .splitText:nth-child(2):before{content:none}
-.splitText:nth-child(3):before{shape-outside:polygon(0 calc(var(--viewH,100svh)*0.4 - var(--dy)),100% calc(var(--viewH,100svh)*0.4 + var(--dy)),100% 100%,0 100%)}
+.splitText:nth-child(3):before{shape-outside:polygon(0 calc(var(--viewH,100lvh)*0.4 - var(--dy)),100% calc(var(--viewH,100lvh)*0.4 + var(--dy)),100% 100%,0 100%)}
 /* 04は文字が上に行きすぎるので、回り込みの形ごと下へずらして文字を下げる（行の幅はそのまま） */
-.splitText:nth-child(4):before{shape-outside:polygon(0 0,100% 0,100% calc(var(--viewH,100svh)*0.705 - var(--dy)),0 calc(var(--viewH,100svh)*0.705 + var(--dy)))}
+.splitText:nth-child(4):before{shape-outside:polygon(0 0,100% 0,100% calc(var(--viewH,100lvh)*0.705 - var(--dy)),0 calc(var(--viewH,100lvh)*0.705 + var(--dy)))}
 /* 画像が左上（3）・左下（4）に来た時は文字を右揃えに */
 .splitText:nth-child(3),.splitText:nth-child(4){text-align:right}
 .splitText:nth-child(3) .no:after,.splitText:nth-child(4) .no:after{margin-left:auto}
-.splitText:nth-child(2) .no,.splitText:nth-child(3) .no{padding-top:calc(var(--viewH,100svh)*0.045)}
+.splitText:nth-child(2) .no,.splitText:nth-child(3) .no{padding-top:calc(var(--viewH,100lvh)*0.045)}
 /* 03は右上のボタンに03が隠れるので、文章全体を少し下げて03が見えるようにする */
-.splitText:nth-child(3) .no{padding-top:calc(var(--viewH,100svh)*0.045 + 24px)}
+.splitText:nth-child(3) .no{padding-top:calc(var(--viewH,100lvh)*0.045 + 24px)}
 /* 1つ目の01は見出しから上に離れすぎるので、01だけ見出しへ寄せる（見出し以下の位置は変えない） */
 .splitText:nth-child(1) .no{transform:translateY(24px)}
 .splitText .no{font-size:12px;letter-spacing:.24em}
@@ -167,7 +167,7 @@ footer{padding:34px 22px;text-align:center;font-size:12px;color:var(--sub);borde
 .splitText:nth-child(n+2) .en{display:block;margin-top:8px;font-size:10px;letter-spacing:.28em;font-weight:700;color:var(--ink)}
 .splitText .splitBtn{margin-top:14px;font-size:13px;padding:11px 26px}
 /* 短い画面では02の注文ボタンが斜めの境目にかかるので、02だけ少し詰める */
-@media(max-height:700px){.splitText:nth-child(2) .no{padding-top:calc(var(--viewH,100svh)*0.02)}.splitText:nth-child(2) .splitBtn{margin-top:10px;padding:10px 24px}}
+@media(max-height:700px){.splitText:nth-child(2) .no{padding-top:calc(var(--viewH,100lvh)*0.02)}.splitText:nth-child(2) .splitBtn{margin-top:10px;padding:10px 24px}}
 /* スマホは縦長で左右が切れるので、右下の箱と袋が見える側へ寄せる */
 #full .fullImg.buffetImg{object-position:100% 100%;transform-origin:100% 100%}
 /* 旅館は箱と袋が右端。スマホはJSで左の料理から右へ大きく辿って箱と袋で止める（下はJSが動く前の最終位置） */
@@ -595,7 +595,7 @@ function render(){
   if(innerWidth<=640){
     // スマホは上下。画像3：モノトーン2、境目は斜め30度で、この順で回る
     // 1 上画像・右下がり → 2 下画像・右上がり → 3 下画像・左上がり → 4 上画像・左下がり
-    // 斜めの形は表示枠（100svh）の高さで決める。innerHeightで決めると、スマホの
+    // 斜めの形は表示枠（100lvh）の高さで決める。innerHeightで決めると、スマホの
     // アドレスバーの出入りで高さが変わるたびに下の三角が縮んだり伸びたりする
     var viewH=vhPx,
     dy=Math.min(Math.tan(30*Math.PI/180)*innerWidth/2,viewH*0.15),
@@ -757,7 +757,7 @@ document.getElementById("contact-form").addEventListener("submit", async (e) => 
 (function(){
 var nav=document.getElementById('topNav'),scrub=document.getElementById('scrub');
 function toggle(){
-  var total=scrub.offsetHeight-innerHeight;
+  var total=scrub.offsetHeight-scrub.firstElementChild.clientHeight;
   var p=total>0?(scrollY-scrub.offsetTop)/total:1;
   nav.classList.toggle('show',p>0.03);
 }

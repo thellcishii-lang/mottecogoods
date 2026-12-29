@@ -7,8 +7,8 @@
 *{margin:0;padding:0;box-sizing:border-box}
 :root{--paper:#f4efe8;--ink:#26303a;--sub:#7a6a5f;--line:#ddd0c2;--red:#e3352b}
 body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;overflow-x:hidden}
-.scrub{height:520svh;position:relative}
-.sticky{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--paper)}
+.scrub{height:520svh;height:520lvh;position:relative}
+.sticky{position:sticky;top:0;height:100svh;height:100lvh;overflow:hidden;background:var(--paper)}
 .layer{position:absolute;inset:0;will-change:opacity,transform}
 .layer>img{width:100%;height:100%;object-fit:cover;display:block;will-change:transform}.layer>picture{display:block;width:100%;height:100%;will-change:transform}.layer>picture>img{width:100%;height:100%;object-fit:cover;display:block}
 #imgA>picture>img{object-position:50% 100%}#imgA .shade{background:linear-gradient(180deg,rgba(20,16,10,.05),rgba(20,16,10,0) 45%,rgba(20,16,10,.28))}
@@ -266,7 +266,7 @@ function ease(v){return v*v*(3-2*v)}
 function fade(p,a,b,c,d){return ease(seg(p,a,b))*(1-ease(seg(p,c,d)))}
 function setText(el,o){el.style.opacity=o;el.style.transform='translateY('+((1-o)*34)+'px)';el.style.visibility=o<=0?'hidden':'visible'}
 function render(){
-  var r=scrub.getBoundingClientRect(),total=scrub.offsetHeight-innerHeight;
+  var r=scrub.getBoundingClientRect(),total=scrub.offsetHeight-scrub.firstElementChild.clientHeight;
   var p=total>0?cl(-r.top/total):1;
   bar.style.width=(p*100)+'%';
   nav.classList.toggle('show',p>0.03);
