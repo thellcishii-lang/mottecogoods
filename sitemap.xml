@@ -36,4 +36,8 @@
 <loc>https://mottecogoods.com/legal/privacy</loc>
 <priority>0.3</priority>
 </url>
+<url>
+<loc>https://mottecogoods.com/legal/terms</loc>
+<priority>0.3</priority>
+</url>
 </urlset>
