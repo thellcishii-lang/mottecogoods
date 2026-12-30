@@ -62,7 +62,7 @@ footer a{margin-right:18px}
 <main class="wrap">
   <small class="reveal">ORDER</small>
   <h1 class="reveal">ご注文</h1>
-  <p class="lead reveal">3つの商品の数量を選んでください。1つだけでも、複数でも、合計金額で1回のSquareカード決済が立ち上がります。</p>
+  <p class="lead reveal">買い物カゴの中身です。数量を変えたり、買い物を続けて他の商品を足したり出来ます。最後に合計金額で1回のSquareカード決済が立ち上がります。</p><p class="note reveal" id="cartStatus" role="status"></p>
 
   <section class="item reveal" data-item="craftbox">
     <img src="/images/product-craftbox.jpg" alt="mottECOオリジナルクラフトボックス">
@@ -105,7 +105,7 @@ footer a{margin-right:18px}
   <p class="note reveal">送料は、オリジナルクラフトボックス・オリジナルクラフトバッグは1箱2,500円（税別）、スタートアップキットは1セット5,000円（税別）です。12箱以上お申し込みの方は関東圏で30,000円税別でお届け出来る場合があり、20箱でも30,000円税別にてお受け出来る場合が御座いますので、数量が多い場合はまずはお問い合わせ下さい。</p>
   <div class="btns reveal">
     <button type="button" class="btnRed" id="applyBtn">この金額で申し込む</button>
-    <a class="btnPaper" href="/#order">商品一覧へ戻る</a>
+    <a class="btnPaper" href="/#order">買い物を続ける</a>
     <a class="btnPaper" href="/">トップページへ戻る</a>
   </div>
   <p id="result" role="status"></p>
@@ -148,6 +148,7 @@ footer a{margin-right:18px}
   <div>運営会社：the合同会社　埼玉県飯能市中藤下郷23-21　&copy; mottECOgoods.com</div>
 </footer>
 
+<script src="/cart.js"></script>
 <script>
 (function(){
 var PRODUCTS={
@@ -161,13 +162,27 @@ function qtyOf(id){
   var el=document.querySelector('[data-item="'+id+'"] input');
   return Math.max(0,Math.min(999,parseInt(el.value,10)||0));
 }
+/* 商品一覧などから数量付きで来たら、カゴに足してURLからは消す（再読み込みで二重に足さない）。 */
+var cart=window.MottecoCart.read(),addedFromUrl=false;
 Object.keys(PRODUCTS).forEach(function(id){
   var q=parseInt(params.get(id),10);
-  if(q>0)document.querySelector('[data-item="'+id+'"] input').value=Math.min(999,q);
+  if(q>0){cart[id]=Math.min(999,(cart[id]||0)+q);addedFromUrl=true;}
 });
-if(params.get('prepaid')==='1')document.querySelector('input[name=shipType][value=prepaid]').checked=true;
-if(params.get('invoice')==='1')document.getElementById('needInvoice').checked=true;
-if(params.get('receipt')==='1')document.getElementById('needReceipt').checked=true;
+if(addedFromUrl){window.MottecoCart.write(cart);history.replaceState(null,'','/order');}
+Object.keys(PRODUCTS).forEach(function(id){
+  document.querySelector('[data-item="'+id+'"] input').value=cart[id]||0;
+});
+var savedOptions={};
+try{savedOptions=JSON.parse(localStorage.getItem('mottecoCartOptionsV1')||'{}')}catch(e){}
+if(params.get('prepaid')==='1'||savedOptions.prepaid)document.querySelector('input[name=shipType][value=prepaid]').checked=true;
+if(params.get('invoice')==='1'||savedOptions.invoice)document.getElementById('needInvoice').checked=true;
+if(params.get('receipt')==='1'||savedOptions.receipt)document.getElementById('needReceipt').checked=true;
+function saveCart(c){
+  var next={};
+  c.items.forEach(function(i){next[i.id]=i.qty});
+  window.MottecoCart.write(next);
+  try{localStorage.setItem('mottecoCartOptionsV1',JSON.stringify({prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt}))}catch(e){}
+}
 function calc(){
   var items=[],sub=0,shipEx=0;
   Object.keys(PRODUCTS).forEach(function(id){
@@ -181,6 +196,8 @@ function calc(){
 }
 function render(){
   var c=calc();
+  saveCart(c);
+  document.getElementById('cartStatus').textContent=c.items.length?'カゴに'+c.items.reduce(function(n,i){return n+i.qty},0)+'点入っています。数量はここで変えられます。':'カゴは空です。商品の数量を入れるか、買い物を続けて商品ページからカゴに入れてください。';
   Object.keys(PRODUCTS).forEach(function(id){
     var qty=qtyOf(id),p=PRODUCTS[id];
     document.querySelector('[data-item="'+id+'"] [data-amount]').innerHTML=qty>0?yen(p.unitEx*qty)+'<span>税別・'+qty+p.unit+'</span>':'';
@@ -203,6 +220,8 @@ document.querySelectorAll('[data-item]').forEach(function(sec){
   input.addEventListener('input',render);
 });
 document.querySelectorAll('input[name=shipType]').forEach(function(r){r.addEventListener('change',render)});
+document.getElementById('needInvoice').addEventListener('change',render);
+document.getElementById('needReceipt').addEventListener('change',render);
 render();
 function summaryText(c){
   return c.items.map(function(i){return i.name+' '+i.qty+i.unit}).join('、')
@@ -240,7 +259,7 @@ document.getElementById('squareBtn').addEventListener('click',async function(){
     var res=await fetch('/api/square-checkout',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({items:c.items.map(function(i){return{product:i.id,qty:i.qty}}),prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt,name:orderName,email:orderEmail})});
     var data=await res.json().catch(function(){return{}});
-    if(res.ok&&data.url){location.href=data.url;return}
+    if(res.ok&&data.url){window.MottecoCart.clear();try{localStorage.removeItem('mottecoCartOptionsV1')}catch(e){}location.href=data.url;return}
     throw new Error(data.error||'square_error');
   }catch(e){
     btn.disabled=false;
