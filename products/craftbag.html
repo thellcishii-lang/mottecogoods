@@ -39,7 +39,7 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 .scrollcue{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:10px;letter-spacing:.42em;color:#fff;text-align:center;text-shadow:0 1px 10px rgba(0,0,0,.6)}
 .bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:rgba(38,48,58,.15);z-index:20}
 .bar i{display:block;height:100%;width:0;background:var(--red)}
-#topNav{position:fixed;top:16px;right:16px;z-index:60;display:flex;gap:10px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .6s,transform .6s,visibility .6s}
+#topNav{pointer-events:auto;position:fixed;top:16px;right:16px;z-index:60;display:flex;gap:10px;opacity:0;visibility:hidden;transform:translateY(-8px);transition:opacity .6s,transform .6s,visibility .6s}
 #topNav.show{opacity:1;visibility:visible;transform:none}
 #topNav a,#topNav button{text-decoration:none;font:inherit;font-weight:900;font-size:13.5px;padding:11px 22px;border-radius:999px;transition:transform .25s;box-shadow:0 6px 22px rgba(20,16,10,.22);cursor:pointer}
 #topNav a:hover,#topNav button:hover{transform:translateY(-3px) scale(1.03)}
@@ -148,7 +148,7 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Product", "name": "mottECOオリジナルクラフトバッグ", "alternateName": "オリジナルクラフトバッグ", "description": "mottECOオリジナルクラフトバッグ50枚入り。クラフトBOXが横にならず収まる専用バッグ。環境省が推進するmottECOのロゴを使ったオリジナルグッズ、食品ロス削減とSDGsに。", "image": ["https://mottecogoods.com/images/craftbag-01.jpg"], "url": "https://mottecogoods.com/products/craftbag", "brand": {"@type": "Brand", "name": "mottECO"}, "offers": {"@type": "Offer", "url": "https://mottecogoods.com/products/craftbag", "priceCurrency": "JPY", "price": 6600, "availability": "https://schema.org/InStock"}}</script>
 </head><body>
 
-<nav id="topNav"><a class="navOrder" href="/#order">商品一覧・注文</a><a class="navCart" href="/order" data-cart-link>カゴ（0）</a><button type="button" class="navContact" data-contact-open>問い合わせする</button></nav>
+<nav id="topNav" class="show"><a class="navOrder" href="/#order">商品一覧・注文</a><a class="navCart" href="/order" data-cart-link>カゴ（0）</a><button type="button" class="navContact" data-contact-open>問い合わせする</button></nav>
 <div class="scrub" id="scrub">
 <div class="sticky">
   <div class="layer" id="imgA"><picture><source media="(max-width:640px)" srcset="https://firebasestorage.googleapis.com/v0/b/dx-taro.firebasestorage.app/o/sites%2FNLgPUgk0wiJnS5bf1TTX%2Fimages%2FubtTbOz1XALUSRdtJ1jB-web.webp?alt=media&amp;token=7929bd61-ab57-431a-8588-88415514c33a"><img src="https://firebasestorage.googleapis.com/v0/b/dx-taro.firebasestorage.app/o/sites%2FNLgPUgk0wiJnS5bf1TTX%2Fimages%2FuCcTa7V5A1iQivKJhOCc.webp?alt=media&amp;token=d175e2bf-9bcf-42a3-a483-463102cdf701" alt="mottECOオリジナルクラフトバッグ"></picture><div class="shade"></div></div>
@@ -243,7 +243,7 @@ function render(){
   var r=scrub.getBoundingClientRect(),total=scrub.offsetHeight-scrub.firstElementChild.clientHeight;
   var p=total>0?cl(-r.top/total):1;
   bar.style.width=(p*100)+'%';
-  nav.classList.toggle('show',p>0.03);
+  nav.classList.toggle('show',true);
   cue.style.opacity=1-seg(p,0.02,0.08);
   /* 1 商品画像に近づく */
   imgA.style.opacity=1-ease(seg(p,0.2,0.3));
