@@ -503,13 +503,13 @@ function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
 
 var openingFade=null,openingFadeTarget=0,openingFadeRaf=0,openingFadeLast=0,blindMaskDone=false;
 var autoIdx=0,autoActive=false,autoStarts=[0,0,0],autoWasActive=false,autoRaf=0;
-// mottECOgoods.comの自動切替: 切り替わりは長めのフェード、各画像は左に行きながら近づく→近づく→右に行きながら近づく→近づく、の順でゆっくり動いて繰り返す
-// 動きは一定の速さで8秒かけて進み、消えていく画像も動き続けるので、全体が繋がって見える
+// mottECOgoods.comの自動切替: 切り替わりは短めのフェード、各画像は左に行きながら近づく→近づく→右に行きながら近づく→近づく、の順でゆっくり動いて繰り返す
+// 動きは一定の速さで4秒かけて進み、消えていく画像も動き続けるので、全体が繋がって見える
 // 右に動く3枚目は、スタートが既に右寄りにならないよう、始まりを左へ寄せてある（動く量と速さはそのまま）
 function autoTransform(j,now){
   // スマホは箱（1枚目）とスタートアップキット（3枚目）だけ、もう少しアップにする（自動切替は3枚）
   var base=innerWidth>640?1.35:(j===0?1.15:(j===2?1.02:1)),
-  q=autoStarts[j]?cl((now-autoStarts[j])/8000):0;
+  q=autoStarts[j]?cl((now-autoStarts[j])/4000):0;
   if(j===0)return 'translateX('+(3.5-7*q)+'%) scale('+(base*(1+0.09*q))+')';
   if(j===2)return 'translateX('+(-6.5+7*q)+'%) scale('+(base*(1+0.09*q))+')';
   return 'scale('+(base*(1+0.11*q))+')';
@@ -645,7 +645,7 @@ function render(){
       if(j===state){to=1-t}
       if(swapping&&j===state+1){to=t}
     }
-    imgs[j].style.transition=autoActive?'opacity 2.6s ease-in-out':'none';
+    imgs[j].style.transition=autoActive?'opacity 1.2s ease-in-out':'none';
     imgs[j].style.opacity=io;
     imgs[j].style.webkitMaskImage='none';imgs[j].style.maskImage='none';
     // 02の箱・03の袋・04のキットの画像は、それぞれの区間を通して近づき続ける（PCは両脇の曇りが枠に入らないアップから）
@@ -656,7 +656,7 @@ function render(){
       imgs[j].style.transform=lower+'scale('+((innerWidth>640?1.35:(j===3?1.02:1.15))*(1+0.12*seg(p,zoomSeg[0],zoomSeg[1])))+')';}
     else imgs[j].style.transform='scale('+(autoActive?1:(1.06-0.06*(j===srcIdx?1-t:t)))+')';
     if(autoImgs[j]){
-      autoImgs[j].style.transition=autoActive?'opacity 2.6s ease-in-out':'none';
+      autoImgs[j].style.transition=autoActive?'opacity 1.2s ease-in-out':'none';
       autoImgs[j].style.opacity=(state===0&&j===autoIdx)?(swapping?1-t:1):0;
       // PCは自動切替画像をアップにして、画像の両脇の曇りが枠に入らないようにする（スマホはそのまま）
       autoImgs[j].style.transformOrigin=innerWidth>640?(j===2?'50% 100%':'50% 42%'):(autoActive?'50% 35%':'');
@@ -691,7 +691,7 @@ addEventListener('resize',function(){layoutBlind();layoutFlow();render()});rende
 document.querySelectorAll('.splitBtn').forEach(function(b){b.addEventListener('click',function(ev){
   ev.preventDefault();
   document.getElementById('order').scrollIntoView({behavior:'smooth'});});});
-setInterval(function(){if(autoActive&&!document.hidden){autoIdx=(autoIdx+1)%autoImgs.length;autoStarts[autoIdx]=performance.now();render()}},4800);
+setInterval(function(){if(autoActive&&!document.hidden){autoIdx=(autoIdx+1)%autoImgs.length;autoStarts[autoIdx]=performance.now();render()}},2400);
 </script><script>
 /* hairline: 横線→縦線の後、文字の輪郭パス長を測って1文字ずつ線で書き、塗りがふわっと入る（モンゴリ庵と同じ形） */
 (function(){
