@@ -8,7 +8,7 @@
 :root{--paper:#f4efe8;--ink:#26303a;--sub:#7a6a5f;--line:#ddd0c2}
 body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",sans-serif;overflow-x:hidden}
 .mincho{font-family:"Shippori Mincho",serif}
-.scrub{height:10216.9svh;height:10216.9lvh;position:relative}
+.scrub{height:10558.9svh;height:10558.9lvh;position:relative}
 .sticky{position:sticky;top:0;height:100svh;height:100lvh;overflow:hidden;background:var(--paper)}
 .layer{position:absolute;inset:0;will-change:opacity,transform}
 .layer img{width:100%;height:100%;object-fit:cover;display:block}
@@ -523,9 +523,9 @@ function autoLoop(){
 function render(){
   kitSrc();
   var scrub=document.getElementById('scrub'),r=scrub.getBoundingClientRect(),
-  vhPx=viewHeight(),scrollVh=Math.max(0,Math.min(10116.9,-r.top/vhPx*100));
+  vhPx=viewHeight(),scrollVh=Math.max(0,Math.min(10458.9,-r.top/vhPx*100));
   // 最初の画面から画像へのフェード（p .02-.13）は513vh。最初の画像の長さは変えず、以降の区間もそのまま
-  var pts=[[0,0],[19,0.02],[532.0,0.13],[1877.5,0.248],[2037.1,0.261],[2806.7,0.306],[2977.7,0.316],[3285.5,0.32],[3541.9,0.41],[4111.9,0.46],[4795.9,0.54],[5223.4,0.59],[5907.4,0.67],[6477.4,0.72],[7161.4,0.8],[7731.4,0.85],[9831.4,1],[10116.9,1]],p=1;
+  var pts=[[0,0],[19,0.02],[532.0,0.13],[1877.5,0.248],[2037.1,0.261],[2806.7,0.306],[2977.7,0.316],[3285.5,0.32],[3541.9,0.41],[4111.9,0.46],[4795.9,0.54],[5223.4,0.59],[6249.4,0.67],[6819.4,0.72],[7503.4,0.8],[8073.4,0.85],[10173.4,1],[10458.9,1]],p=1;
   for(var i=1;i<pts.length;i++){if(scrollVh<=pts[i][0]){p=pts[i-1][1]+(pts[i][1]-pts[i-1][1])*(scrollVh-pts[i-1][0])/(pts[i][0]-pts[i-1][0]);break}}
   barFill.style.width=(p*100)+'%';
   // 1→2 モノトーンから全面画像へフェード
@@ -593,8 +593,10 @@ function render(){
   split.style.webkitMaskImage='none';split.style.maskImage='none';
   blindMaskDone=c>=1;
   if(c>=1){full.style.opacity=0}
-  // 左右入れ替わり3回（画像が流れながら次の画像にフェード）。3回とも切り替わりは684vhで同じ速さ、
-  // 進み方は真ん中で速くならない形（前のeaseは真ん中で3倍速になり、03→04がシュンと飛んで見えた）
+  // 左右入れ替わり3回（画像が流れながら次の画像にフェード）。01→02と03→04は684vh、
+  // 02→03は画像枠が移動せずその場で斜めの境目が反転してフェードするため、同じ684vhだと
+  // 変化が集中して速く見える。02→03だけ1.5倍の1026vhにして体感の速さを揃える。
+  // 進み方は3回とも真ん中で速くならない形（前のeaseは真ん中で3倍速になり、シュンと飛んで見えた）
   var swaps=[[0.46,0.54],[0.59,0.67],[0.72,0.80]],state=0,t=0,swapping=false;
   for(var k=0;k<3;k++){if(p>=swaps[k][1]){state=k+1;t=0}
     else if(p>swaps[k][0]){state=k;var sq=seg(p,swaps[k][0],swaps[k][1]);t=sq*sq*(3-2*sq);swapping=true;break}}
@@ -674,16 +676,16 @@ function render(){
   // 04の次、最後はここに出した画像を全部、スクラブで横に流す
   // 横流れはp換算ではなくスクロール量そのもので進める。p換算だと最後の区間だけ
   // 換算率が上がって、最後の所がヒュンと速く動いてしまうため、最後まで同じ速さにする
-  var d=seg(scrollVh,7731.4,8757.4);
+  var d=seg(scrollVh,8073.4,9099.4);
   blinds.style.opacity=ease(d);blinds.style.visibility=d>0?'visible':'hidden';
   shade.style.opacity=ease(d);
   if(d>=1){split.style.visibility='hidden'}
-  var flowQ=seg(scrollVh,7731.4,9831.4),
+  var flowQ=seg(scrollVh,8073.4,10173.4),
   flowMax=Math.max(0,flowTrack.scrollWidth-blinds.clientWidth);
   flowTrack.style.transform='translateX('+(-flowQ*flowMax)+'px)';
   // ブラインドの後、文字が浮かび上がる。「お店もお客様も」の最後の所は、
   // 文字が出切った後も285vh分そのまま止まってから、商品一覧へ進む
-  var e=ease(seg(scrollVh,9403.4,9831.4));
+  var e=ease(seg(scrollVh,9745.4,10173.4));
   blindText.style.opacity=e;blindText.style.transform='translateY('+((1-e)*44)+'px)';
 }
 var ticking=false;
