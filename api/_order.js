@@ -183,7 +183,7 @@ function mailConfig() {
   return { user: first.user || "", configured: providers.length > 0, providers: providers.map((p) => p.name) };
 }
 const MAIL_CREAM_BG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGP8/vEpAymAiSTVoxpGNQwpDQDC0ALtfFmuoAAAAABJRU5ErkJggg==";
-async function sendMail({ to, subject, text, html }) {
+async function sendMail({ to, subject, text, html, attachments }) {
   const providers = mailProviders();
   if (!providers.length) {
     console.error("[mail] skipped (mail env not set): to=" + to + " subject=" + subject);
@@ -197,14 +197,16 @@ async function sendMail({ to, subject, text, html }) {
       auth: { user: provider.user, pass: provider.pass },
     });
     const message = { from: provider.from, replyTo: OPERATOR_MAIL, to, subject, text, html };
+    message.attachments = Array.isArray(attachments) ? attachments.slice() : [];
     if (html && html.includes("cid:motteco-cream-bg")) {
-      message.attachments = [{
+      message.attachments.push({
         filename: "mail-bg-cream.png",
         content: Buffer.from(MAIL_CREAM_BG_BASE64, "base64"),
         cid: "motteco-cream-bg",
         contentDisposition: "inline",
-      }];
+      });
     }
+    if (!message.attachments.length) delete message.attachments;
     try {
       const info = await transporter.sendMail(message);
       console.log("[mail] sent via " + provider.name + ": to=" + to + " subject=" + subject);
@@ -307,7 +309,181 @@ function htmlMail({ heading, lines, calc, button, notes }) {
     "</td></tr></table></td></tr></table></body></html>";
 }
 
+/* ---- 画像化HTMLメール ----
+   Zoho等のダークモードは黒文字を白文字に反転し、クリーム地では
+   読めなくなる（実機で確認）。そのため本文・注文内容・表の文字は
+   全部PNG画像として添付埋め込み（cid）し、反転の対象にならない形にする。
+   決済ボタンとリンクだけはHTMLのまま押せる形で残す。
+   画像の生成は @resvg/resvg-js + 同梱フォント（api/_fonts、Noto Sans CJK JP
+   のJIS範囲サブセット）。生成に失敗した時だけ従来の文字HTMLへ戻す。 */
+const MAIL_RED = "#d32a24"; /* ロゴのECOと同じ赤 */
+const IMG_W = 1200, IMG_PAD = 64, IMG_CW = IMG_W - IMG_PAD * 2;
+function charW(ch, size) {
+  const c = ch.codePointAt(0);
+  if (ch === " ") return size * 0.3;
+  if (c < 128) return size * ("ilj.,:;'|!".includes(ch) ? 0.3 : "mwMW@".includes(ch) ? 0.88 : 0.56);
+  if (c >= 0xff61 && c <= 0xff9f) return size * 0.5;
+  return size;
+}
+function textW(t, size) { let w = 0; for (const ch of t) w += charW(ch, size); return w; }
+function wrapText(t, maxW, size) {
+  const lines = [];
+  for (const para of String(t).split("\n")) {
+    let line = "", w = 0;
+    for (const ch of para) {
+      const cw = charW(ch, size);
+      if (w + cw > maxW && line && !"、。！？）」』・：；".includes(ch)) { lines.push(line); line = ""; w = 0; }
+      line += ch; w += cw;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+/* ブロック列をSVGにする。block: {text,size,bold,align,lh,gap,color} /
+   {rows:[[label,value,bold],...]} / {bar:true} / {rule:true} */
+function blocksToSvg(blocks) {
+  let y = 8;
+  const els = [];
+  for (const b of blocks) {
+    if (b.rule) {
+      y += b.gap || 0;
+      els.push('<line x1="' + IMG_PAD + '" y1="' + y + '" x2="' + (IMG_W - IMG_PAD) + '" y2="' + y + '" stroke="#e2d5bd" stroke-width="2"/>');
+      y += 2;
+      continue;
+    }
+    if (b.rows) {
+      y += b.gap || 0;
+      const rowData = b.rows.map(([label, value, bold]) => {
+        const size = bold ? 34 : 28;
+        const lLines = wrapText(label, 400, 28);
+        const vLines = wrapText(value, 560, size);
+        const h = Math.max(lLines.length, vLines.length) * 44 + 30;
+        return { lLines, vLines, bold, size, h };
+      });
+      const totalH = rowData.reduce((a, r) => a + r.h, 0);
+      els.push('<rect x="' + IMG_PAD + '" y="' + y + '" width="' + IMG_CW + '" height="' + totalH + '" rx="20" fill="' + MAIL_CREAM + '" stroke="#e2d5bd" stroke-width="2"/>');
+      let ry = y;
+      rowData.forEach((r, idx) => {
+        if (idx) els.push('<line x1="' + IMG_PAD + '" y1="' + ry + '" x2="' + (IMG_W - IMG_PAD) + '" y2="' + ry + '" stroke="#e2d5bd" stroke-width="2"/>');
+        r.lLines.forEach((ln, i) => els.push('<text x="' + (IMG_PAD + 26) + '" y="' + (ry + 48 + i * 44) + '" font-size="28" fill="#000000">' + esc(ln) + "</text>"));
+        r.vLines.forEach((ln, i) => els.push('<text x="' + (IMG_W - IMG_PAD - 26) + '" y="' + (ry + 48 + i * 44) + '" font-size="' + r.size + '"' + (r.bold ? ' font-weight="bold"' : "") + ' text-anchor="end" fill="#000000">' + esc(ln) + "</text>"));
+        ry += r.h;
+      });
+      y += totalH;
+      continue;
+    }
+    const size = b.size || 30, lh = b.lh || Math.round(size * 1.9);
+    y += b.gap || 0;
+    const lines = wrapText(b.text, b.maxW || IMG_CW, size);
+    if (b.bar) els.push('<rect x="' + IMG_PAD + '" y="' + (y + 6) + '" width="8" height="' + size + '" fill="' + MAIL_RED + '"/>');
+    lines.forEach((ln, i) => {
+      const x = b.align === "center" ? IMG_W / 2 : IMG_PAD + (b.bar ? 26 : 0);
+      const anchor = b.align === "center" ? ' text-anchor="middle"' : "";
+      els.push('<text x="' + x + '" y="' + (y + size + i * lh) + '" font-size="' + size + '"' + (b.bold ? ' font-weight="bold"' : "") + anchor + ' fill="' + (b.color || "#000000") + '">' + esc(ln) + "</text>");
+    });
+    y += size + (lines.length - 1) * lh + Math.round(size * 0.45);
+  }
+  const h = Math.ceil(y + 8);
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="' + IMG_W + '" height="' + h + '" viewBox="0 0 ' + IMG_W + " " + h + '">' +
+    '<rect width="' + IMG_W + '" height="' + h + '" fill="' + MAIL_CREAM + '"/>' +
+    '<g font-family="Noto Sans CJK JP">' + els.join("") + "</g></svg>";
+}
+let resvgFontFiles = null;
+function svgToPng(svg) {
+  const { Resvg } = require("@resvg/resvg-js");
+  if (!resvgFontFiles) {
+    const path = require("path");
+    resvgFontFiles = [
+      path.join(__dirname, "_fonts", "NotoSansCJKjp-Regular.otf"),
+      path.join(__dirname, "_fonts", "NotoSansCJKjp-Bold.otf"),
+    ];
+  }
+  const r = new Resvg(svg, { font: { fontFiles: resvgFontFiles, loadSystemFonts: false, defaultFontFamily: "Noto Sans CJK JP" } });
+  return r.render().asPng();
+}
+function detailRows(c) {
+  const rows = c.items.map((i) => [i.product.name + "　" + i.qty + i.product.unit, yen(i.amountEx) + "（税別）"]);
+  rows.push(["商品小計", yen(c.sub) + "（税別）"]);
+  rows.push(["送料区分", c.prepaid ? "送料も合わせて支払う（送料 " + yen(c.ship) + " 税別）" : "着払い（お届け時に配達員へお支払いください）"]);
+  rows.push(["消費税", yen(c.tax)]);
+  rows.push(["合計金額", yen(c.total) + "（税込）", true]);
+  rows.push(["請求書／領収書", (c.invoice ? "請求書 必要" : "請求書 不要") + "／" + (c.receipt ? "領収書 必要" : "領収書 不要")]);
+  return rows;
+}
+function htmlMailImage({ heading, lines, calc, button, notes }) {
+  const topBlocks = [{ text: heading, size: 42, bold: true, align: "center", lh: 62, gap: 18 }];
+  (lines || []).forEach((l) => topBlocks.push({ text: l, size: 30, lh: 57, gap: 26 }));
+  const bottomBlocks = [];
+  if (calc) {
+    bottomBlocks.push({ text: "ご注文内容", size: 30, bold: true, bar: true, gap: button ? 34 : 40 });
+    bottomBlocks.push({ rows: detailRows(calc), gap: 22 });
+    if (calc.invoice || calc.receipt) bottomBlocks.push({ text: "請求書、領収書は支払い後メールにて送付致します。", size: 26, lh: 48, gap: 20 });
+  }
+  (notes || []).forEach((l) => bottomBlocks.push({ text: l, size: 28, lh: 53, gap: 30 }));
+  bottomBlocks.push({ rule: true, gap: 44 });
+  bottomBlocks.push({ text: "mottECOgoods.com\n運営会社：the合同会社\n埼玉県飯能市中藤下郷23-21", size: 24, lh: 45, align: "center", gap: 30 });
+  const topPng = svgToPng(blocksToSvg(topBlocks));
+  const bottomPng = svgToPng(blocksToSvg(bottomBlocks));
+  const altTop = esc(heading + "。" + (lines || []).join(" "));
+  const altBottom = esc((calc ? "ご注文内容：" + detailLines(calc).join(" ") + " " : "") + (notes || []).join(" "));
+  const buttonHtmlImg = button
+    ? '<table role="presentation" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" cellpadding="0" cellspacing="0" style="margin:10px auto 4px;' + mailBg() + '"><tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + 'text-align:center;">' +
+      '<a href="' + esc(button.url) + '" style="display:inline-block;padding:18px 48px;color:#ffffff;font-size:18px;font-weight:bold;text-decoration:none;border-radius:999px;background-color:' + MAIL_RED + ';background-image:linear-gradient(' + MAIL_RED + "," + MAIL_RED + ');">' + esc(button.label) + "</a>" +
+      '</td></tr></table>' +
+      '<table role="presentation" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + '"><tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + 'padding:8px 32px 0;text-align:center;font-size:12px;line-height:1.7;word-break:break-all;">' +
+      '<a href="' + esc(button.url) + '" style="color:' + MAIL_RED + ';">ボタンが押せない場合はこちら：' + esc(button.url) + "</a></td></tr></table>"
+    : "";
+  const html = '<!DOCTYPE html><html lang="ja" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="only light"><meta name="supported-color-schemes" content="light"></head>' +
+    '<body style="margin:0;padding:0;background:transparent;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:transparent;"><tr><td align="center" style="background:transparent;padding:24px 12px;">' +
+    '<table role="presentation" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;' + mailBg() + 'border:1px solid #e2d5bd;border-radius:16px;overflow:hidden;">' +
+    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + 'padding:32px 32px 0;text-align:center;">' +
+    '<img src="' + SITE + '/mail-header.png" alt="mottECOgoods　食べきれなかったら、mottECO!!" width="536" height="220" style="display:block;margin:0 auto;max-width:100%;height:auto;">' +
+    "</td></tr>" +
+    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="' + mailBg() + 'padding:6px 0 0;">' +
+    '<img src="cid:motteco-mail-top" alt="' + altTop + '" width="600" style="display:block;width:100%;max-width:600px;height:auto;">' +
+    "</td></tr>" +
+    (button ? '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + 'padding:8px 16px 0;text-align:center;">' + buttonHtmlImg + "</td></tr>" : "") +
+    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="' + mailBg() + 'padding:0 0 4px;">' +
+    '<img src="cid:motteco-mail-bottom" alt="' + altBottom + '" width="600" style="display:block;width:100%;max-width:600px;height:auto;">' +
+    "</td></tr>" +
+    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + 'padding:2px 32px 28px;text-align:center;font-size:13px;line-height:2;">' +
+    '<a href="mailto:' + OPERATOR_MAIL + '" style="color:' + MAIL_RED + ';">' + OPERATOR_MAIL + '</a><br>' +
+    '<a href="' + SITE + '" style="color:' + MAIL_RED + ';">' + SITE + "</a>" +
+    "</td></tr></table></td></tr></table></body></html>";
+  return {
+    html,
+    attachments: [
+      { filename: "motteco-mail-top.png", content: topPng, cid: "motteco-mail-top", contentDisposition: "inline" },
+      { filename: "motteco-mail-bottom.png", content: bottomPng, cid: "motteco-mail-bottom", contentDisposition: "inline" },
+    ],
+  };
+}
+/* 画像化を優先し、失敗したら従来の文字HTMLへ戻す。 */
+function htmlMailParts(opts) {
+  try {
+    return htmlMailImage(opts);
+  } catch (e) {
+    console.error("[mail] image mail failed, fallback to text html:", e && e.message);
+    return { html: htmlMail(opts), attachments: [] };
+  }
+}
+
+
 function thankYouMail({ name, calc, linkUrl, expiresAt }) {
+  const parts = htmlMailParts({
+      heading: "お申し込みありがとうございます",
+      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございます。下記のボタンから、Squareによるクレジットカード決済をお願いいたします。"],
+      calc,
+      button: { url: linkUrl, label: "Squareで決済する" },
+      notes: [
+        "お支払いの期限：お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
+        "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
+        "決済が完了しましたら、決済完了のメールをお送りします。",
+        "ご不明な点は、このメールへの返信でご連絡ください。",
+      ],
+    });
   return {
     subject: "【mottECOgoods.com】お申し込みありがとうございます｜決済リンクのご案内",
     text: [
@@ -330,21 +506,17 @@ function thankYouMail({ name, calc, linkUrl, expiresAt }) {
       "ご不明な点は、このメールへの返信でご連絡ください。",
       SIGN,
     ].join("\n"),
-    html: htmlMail({
-      heading: "お申し込みありがとうございます",
-      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございます。下記のボタンから、Squareによるクレジットカード決済をお願いいたします。"],
-      calc,
-      button: { url: linkUrl, label: "Squareで決済する" },
-      notes: [
-        "お支払いの期限：お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
-        "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
-        "決済が完了しましたら、決済完了のメールをお送りします。",
-        "ご不明な点は、このメールへの返信でご連絡ください。",
-      ],
-    }),
+    html: parts.html,
+    attachments: parts.attachments,
   };
 }
 function paidMail({ name, calc }) {
+  const parts = htmlMailParts({
+      heading: "決済が完了しました",
+      lines: [(name || "お客様") + " 様", "mottECOgoods.com での決済が完了しました。ありがとうございます。お支払いの確認後、発送の手配を致します。ご注文から5営業日以内に発送します。"],
+      calc,
+      notes: ["ご不明な点は、このメールへの返信でご連絡ください。"],
+    });
   return {
     subject: "【mottECOgoods.com】決済が完了しました",
     text: [
@@ -359,15 +531,22 @@ function paidMail({ name, calc }) {
       "ご不明な点は、このメールへの返信でご連絡ください。",
       SIGN,
     ].join("\n"),
-    html: htmlMail({
-      heading: "決済が完了しました",
-      lines: [(name || "お客様") + " 様", "mottECOgoods.com での決済が完了しました。ありがとうございます。お支払いの確認後、発送の手配を致します。ご注文から5営業日以内に発送します。"],
-      calc,
-      notes: ["ご不明な点は、このメールへの返信でご連絡ください。"],
-    }),
+    html: parts.html,
+    attachments: parts.attachments,
   };
 }
 function reminderMail({ name, calc, linkUrl, expiresAt }) {
+  const parts = htmlMailParts({
+      heading: "決済がまだ完了していません",
+      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございます。決済がまだ完了していません。下記のボタンからお支払いをお願いいたします。"],
+      calc,
+      button: { url: linkUrl, label: "Squareで決済する" },
+      notes: [
+        "お支払いの期限：お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
+        "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
+        "すでにお支払い済みの場合は、このメールは行き違いですのでご容赦ください。",
+      ],
+    });
   return {
     subject: "【mottECOgoods.com】決済がまだ完了していません",
     text: [
@@ -389,20 +568,17 @@ function reminderMail({ name, calc, linkUrl, expiresAt }) {
       "すでにお支払い済みの場合は、このメールは行き違いですのでご容赦ください。",
       SIGN,
     ].join("\n"),
-    html: htmlMail({
-      heading: "決済がまだ完了していません",
-      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございます。決済がまだ完了していません。下記のボタンからお支払いをお願いいたします。"],
-      calc,
-      button: { url: linkUrl, label: "Squareで決済する" },
-      notes: [
-        "お支払いの期限：お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
-        "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
-        "すでにお支払い済みの場合は、このメールは行き違いですのでご容赦ください。",
-      ],
-    }),
+    html: parts.html,
+    attachments: parts.attachments,
   };
 }
 function expiredMail({ name, calc }) {
+  const parts = htmlMailParts({
+      heading: "決済リンクの期限が切れました",
+      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございました。お申し込みから3日以内に決済が完了しなかったため、決済リンクの期限が切れました。ご希望の場合は、恐れ入りますが再度お申し込みをお願いいたします。"],
+      calc,
+      button: { url: SITE + "/order", label: "再度お申し込む" },
+    });
   return {
     subject: "【mottECOgoods.com】決済リンクの期限が切れました",
     text: [
@@ -419,27 +595,25 @@ function expiredMail({ name, calc }) {
       SITE + "/order",
       SIGN,
     ].join("\n"),
-    html: htmlMail({
-      heading: "決済リンクの期限が切れました",
-      lines: [(name || "お客様") + " 様", "mottECOgoods.com へお申し込みいただき、ありがとうございました。お申し込みから3日以内に決済が完了しなかったため、決済リンクの期限が切れました。ご希望の場合は、恐れ入りますが再度お申し込みをお願いいたします。"],
-      calc,
-      button: { url: SITE + "/order", label: "再度お申し込む" },
-    }),
+    html: parts.html,
+    attachments: parts.attachments,
   };
 }
 function operatorMail(kind, { name, email, calc, linkUrl, expiresAt }) {
   const label = { applied: "注文申し込み", paid: "決済完了", expired: "決済期限切れ" }[kind] || kind;
-  return {
-    subject: "【mottECOgoods.com】" + label + "：" + itemsText(calc) + " " + yen(calc.total),
-    text: [label, "", "お名前：" + (name || ""), "メールアドレス：" + (email || ""), "", ...detailLines(calc),
-      ...(linkUrl ? ["", "決済リンク：" + linkUrl, "決済期限：" + (expiresAt || "") + "まで"] : []), SIGN].join("\n"),
-    html: htmlMail({
+  const parts = htmlMailParts({
       heading: label,
       lines: ["お名前：" + (name || ""), "メールアドレス：" + (email || "")],
       calc,
       button: linkUrl ? { url: linkUrl, label: "決済リンクを開く" } : null,
       notes: linkUrl ? ["決済期限：" + (expiresAt || "") + "まで"] : [],
-    }),
+    });
+  return {
+    subject: "【mottECOgoods.com】" + label + "：" + itemsText(calc) + " " + yen(calc.total),
+    text: [label, "", "お名前：" + (name || ""), "メールアドレス：" + (email || ""), "", ...detailLines(calc),
+      ...(linkUrl ? ["", "決済リンク：" + linkUrl, "決済期限：" + (expiresAt || "") + "まで"] : []), SIGN].join("\n"),
+    html: parts.html,
+    attachments: parts.attachments,
   };
 }
 
@@ -460,11 +634,11 @@ async function sendPaidMailIfPaid(orderId) {
   if (!orderPaid(order)) return { ok: true, paid: false };
   if (md.paid_mail_sent === "1") return { ok: true, paid: true, alreadySent: true };
   const mail = paidMail({ name: md.customer_name, calc });
-  const r = await sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html });
+  const r = await sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
   if (r.sent) {
     await markOrder(order, { paid_mail_sent: "1" });
     const op = operatorMail("paid", { name: md.customer_name, email: md.customer_email, calc });
-    await sendMail({ to: OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html });
+    await sendMail({ to: OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html, attachments: op.attachments });
   }
   return { ok: true, paid: true, mailSent: r.sent, reason: r.reason };
 }

@@ -1,1 +1,1 @@
-{"dependencies":{"nodemailer":"^6.9.16"},"name":"mottecogoods","private":true}
+{"dependencies": {"nodemailer": "^6.9.16", "@resvg/resvg-js": "^2.6.2"}, "name": "mottecogoods", "private": true}

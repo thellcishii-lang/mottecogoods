@@ -74,13 +74,14 @@ module.exports = async function handler(req, res) {
        メール設定が未完了でも決済画面へは進める（画面側でも案内する）。 */
     const expiresAt = O.jstText(Date.now() + 3 * O.DAY_MS);
     const mail = O.thankYouMail({ name, calc, linkUrl: link.url, expiresAt });
-    const sentCustomer = await O.sendMail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
+    const sentCustomer = await O.sendMail({ to: email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
     const op = O.operatorMail("applied", { name, email, calc, linkUrl: link.url, expiresAt });
     const sentOperator = await O.sendMail({
       to: O.OPERATOR_MAILS,
       subject: op.subject,
       text: op.text,
       html: op.html,
+      attachments: op.attachments,
     });
     res.status(200).json({
       url: link.url,
