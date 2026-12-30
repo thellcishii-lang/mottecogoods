@@ -87,7 +87,9 @@ module.exports = async function handler(req, res) {
       total: calc.total,
       summary,
       mailSent: sentCustomer.sent,
+      mailProvider: sentCustomer.provider || null,
       operatorMailSent: sentOperator.sent,
+      operatorMailProvider: sentOperator.provider || null,
       recorded,
     });
   } catch (e) {

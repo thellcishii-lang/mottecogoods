@@ -2,10 +2,10 @@
    申し込み（決済リンク付き有難うメール）→決済完了メール→
    未決済なら1日後に確認メール→3日で決済リンク期限切れ（再申し込み）。
    注文の記録は Square の注文（Order）の metadata に持つ（別DBを持たない）。
-   メール送信は Zoho SMTP。環境変数（Vercelプロジェクト mottecogoods）:
+   メール送信は既存の環境変数を使う（Vercelプロジェクト mottecogoods）:
      SQUARE_ACCESS_TOKEN / SQUARE_LOCATION_ID … 既存
-     MOTTECO_MAIL_USER / MOTTECO_MAIL_PASS … info@mottecogoods.com の送信認証
-       （未設定なら INFOMAIL_USER / INFOMAIL_PASS を使う）
+     ZOHO_USER / ZOHO_APP_PASSWORD … info@mottecogoods.com のZoho送信認証（優先）
+     GMAIL_USER / GMAIL_APP_PASSWORD … Zohoで送れない時の予備
      SQUARE_WEBHOOK_SIGNATURE_KEY … 任意。SquareのWebhook購読の署名キー
      CRON_SECRET … 任意。Vercel Cron の認証
    キー値はコードに書かない。 */
@@ -157,43 +157,65 @@ function orderPaid(order) {
 }
 
 /* ---- メール ---- */
+function mailProviders() {
+  const providers = [];
+  const zohoUser = (process.env.ZOHO_USER || "").trim();
+  const zohoPass = process.env.ZOHO_APP_PASSWORD || "";
+  if (zohoUser && zohoPass) {
+    providers.push({
+      name: "zoho", host: "smtp.zoho.jp", user: zohoUser, pass: zohoPass,
+      from: '"mottECOgoods.com" <' + OPERATOR_MAIL + ">",
+    });
+  }
+  const gmailUser = (process.env.GMAIL_USER || "").trim();
+  const gmailPass = process.env.GMAIL_APP_PASSWORD || "";
+  if (gmailUser && gmailPass) {
+    providers.push({
+      name: "gmail", host: "smtp.gmail.com", user: gmailUser, pass: gmailPass,
+      from: '"mottECOgoods.com" <' + gmailUser + ">",
+    });
+  }
+  return providers;
+}
 function mailConfig() {
-  const user = (process.env.MOTTECO_MAIL_USER || process.env.INFOMAIL_USER || "").trim();
-  const pass = process.env.MOTTECO_MAIL_PASS || process.env.INFOMAIL_PASS || "";
-  return { user, pass, configured: !!(user && pass) };
+  const providers = mailProviders();
+  const first = providers[0] || {};
+  return { user: first.user || "", configured: providers.length > 0, providers: providers.map((p) => p.name) };
 }
 async function sendMail({ to, subject, text }) {
-  const { user, pass, configured } = mailConfig();
-  if (!configured) {
+  const providers = mailProviders();
+  if (!providers.length) {
     console.error("[mail] skipped (mail env not set): to=" + to + " subject=" + subject);
     return { sent: false, reason: "not_configured" };
   }
   const nodemailer = require("nodemailer");
-  const transporter = nodemailer.createTransport({
-    host: "smtp.zoho.jp", port: 465, secure: true, auth: { user, pass },
-  });
-  const message = {
-    from: '"mottECOgoods.com" <' + OPERATOR_MAIL + ">",
-    replyTo: OPERATOR_MAIL,
-    to, subject, text,
-  };
-  try {
-    await transporter.sendMail(message);
-    console.log("[mail] sent: to=" + to + " subject=" + subject);
-    return { sent: true };
-  } catch (e) {
-    const detail = String((e && e.message) || e);
-    const senderRejected = /553|sender.*(reject|not allowed)|from address.*not allowed|not authorized to send/i.test(detail);
-    if (senderRejected && user !== OPERATOR_MAIL) {
-      try {
-        await transporter.sendMail(Object.assign({}, message, { from: '"mottECOgoods.com" <' + user + ">" }));
-        console.error("[mail] from " + OPERATOR_MAIL + " rejected, resent as auth user: to=" + to);
-        return { sent: true, fallbackFrom: true };
-      } catch (_) {}
+  let lastError = "";
+  for (const provider of providers) {
+    const transporter = nodemailer.createTransport({
+      host: provider.host, port: 465, secure: true,
+      auth: { user: provider.user, pass: provider.pass },
+    });
+    const message = { from: provider.from, replyTo: OPERATOR_MAIL, to, subject, text };
+    try {
+      const info = await transporter.sendMail(message);
+      console.log("[mail] sent via " + provider.name + ": to=" + to + " subject=" + subject);
+      return { sent: true, provider: provider.name, accepted: info.accepted || [], rejected: info.rejected || [] };
+    } catch (e) {
+      lastError = String((e && e.message) || e);
+      const senderRejected = /553|sender.*(reject|not allowed)|from address.*not allowed|not authorized to send/i.test(lastError);
+      if (senderRejected && provider.user !== OPERATOR_MAIL && !message.from.includes("<" + provider.user + ">")) {
+        try {
+          const info = await transporter.sendMail(Object.assign({}, message, { from: '"mottECOgoods.com" <' + provider.user + ">" }));
+          console.error("[mail] from " + OPERATOR_MAIL + " rejected, resent as auth user via " + provider.name + ": to=" + to);
+          return { sent: true, provider: provider.name, fallbackFrom: true, accepted: info.accepted || [], rejected: info.rejected || [] };
+        } catch (e2) {
+          lastError = String((e2 && e2.message) || e2);
+        }
+      }
+      console.error("[mail] failed via " + provider.name + ": to=" + to + " subject=" + subject + " " + lastError);
     }
-    console.error("[mail] failed: to=" + to + " subject=" + subject, e);
-    return { sent: false, reason: detail };
   }
+  return { sent: false, reason: lastError };
 }
 
 const SIGN = [
