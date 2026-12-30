@@ -250,10 +250,16 @@ const MAIL_BG_IMG = SITE + "/mail-bg-cream.png";
 function mailBg() {
   return "background-color:" + MAIL_CREAM + " !important;background-image:url('cid:motteco-cream-bg'),url('" + MAIL_BG_IMG + "') !important;background-repeat:repeat !important;background-size:16px 16px !important;";
 }
+function blackText(html) {
+  return '<font color="#000000"><span style="color:#000000 !important;">' + html + "</span></font>";
+}
+function textCell(html, style) {
+  return '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + '"><tr><td class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="' + mailBg() + (style || "") + '">' + blackText(html) + "</td></tr></table>";
+}
 function detailRowsHtml(c) {
   const row = (label, value, bold) =>
-    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:8px 12px;border-bottom:1px solid #e2d5bd;' + mailBg() + 'color:#000000;font-size:14px;">' + esc(label) + '</td>' +
-    '<td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:8px 12px;border-bottom:1px solid #e2d5bd;' + mailBg() + 'color:#000000;text-align:right;font-size:14px;' + (bold ? "font-weight:bold;font-size:17px;" : "") + '">' + esc(value) + "</td></tr>";
+    '<tr><td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:8px 12px;border-bottom:1px solid #e2d5bd;' + mailBg() + 'color:#000000;font-size:14px;">' + blackText(esc(label)) + '</td>' +
+    '<td bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:8px 12px;border-bottom:1px solid #e2d5bd;' + mailBg() + 'color:#000000;text-align:right;font-size:14px;' + (bold ? "font-weight:bold;font-size:17px;" : "") + '">' + blackText(esc(value)) + "</td></tr>";
   let rows = c.items.map((i) => row(i.product.name + "　" + i.qty + i.product.unit, yen(i.amountEx) + "（税別）")).join("");
   rows += row("商品小計", yen(c.sub) + "（税別）");
   rows += row("送料区分", c.prepaid ? "送料も合わせて支払う（送料 " + yen(c.ship) + " 税別）" : "着払い（お届け時に配達員へお支払いください）");
@@ -266,11 +272,11 @@ function buttonHtml(url, label) {
   return '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" cellpadding="0" cellspacing="0" style="margin:24px auto;' + mailBg() + '"><tr><td class="mail-card mail-button" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="' + mailBg() + 'text-align:center;">' +
     '<a href="' + esc(url) + '" style="display:inline-block;padding:16px 40px;color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;border-radius:999px;background-color:#e3352b;background-image:linear-gradient(#e3352b,#e3352b);">' + esc(label) + "</a>" +
     "</td></tr></table>" +
-    '<p class="mail-text" style="margin:0 0 8px;text-align:center;font-size:12px;color:#000000;word-break:break-all;background:transparent;">ボタンが押せない場合はこちら：<br><a href="' + esc(url) + '" style="color:#e3352b;background:transparent;">' + esc(url) + "</a></p>";
+    textCell('ボタンが押せない場合はこちら：<br><a href="' + esc(url) + '" style="color:#e3352b !important;background:transparent;">' + esc(url) + "</a>", "padding:0 0 8px;text-align:center;font-size:12px;line-height:1.7;color:#000000;word-break:break-all;");
 }
 function htmlMail({ heading, lines, calc, button, notes }) {
-  const paras = (lines || []).map((l) => '<p class="mail-text" style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#000000;background:transparent;">' + esc(l) + "</p>").join("");
-  const noteParas = (notes || []).map((l) => '<p class="mail-text" style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#000000;background:transparent;">' + esc(l) + "</p>").join("");
+  const paras = (lines || []).map((l) => textCell(esc(l), "padding:0 0 14px;font-size:15px;line-height:1.9;color:#000000;")).join("");
+  const noteParas = (notes || []).map((l) => textCell(esc(l), "padding:0 0 10px;font-size:14px;line-height:1.9;color:#000000;")).join("");
   /* メール側の背景が黒でも、その上にクリーム色の面（枠の中）が乗る形。
      外側は透明にしてメール画面の背景をそのまま見せ、枠の中だけ
      クリーム色の背景画像（添付埋め込み）を敷く。 */
@@ -278,7 +284,7 @@ function htmlMail({ heading, lines, calc, button, notes }) {
     '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">' +
     '<style>:root{color-scheme:light only;}body,.mail-bg{background:transparent !important;background-color:transparent !important;background-image:none !important;}.mail-card,.mail-card table,.mail-card tr,.mail-card td{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;background-repeat:repeat !important;}' +
     '@media (prefers-color-scheme:dark){body,.mail-bg{background:transparent !important;background-color:transparent !important;background-image:none !important;}.mail-card,.mail-card table,.mail-card tr,.mail-card td{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;}.mail-text,.mail-card p,.mail-card h1,.mail-card h2,.mail-card td{color:#000000 !important;}}' +
-    '[data-ogsc] body,[data-ogsc] .mail-bg{background:transparent !important;background-color:transparent !important;background-image:none !important;}[data-ogsc] .mail-card,[data-ogsc] .mail-card table,[data-ogsc] .mail-card tr,[data-ogsc] .mail-card td{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;}[data-ogsc] .mail-text,[data-ogsc] .mail-card p,.mail-card h1,.mail-card h2,.mail-card td{color:#000000 !important;}.mail-card p,.mail-card h1,.mail-card h2,.mail-card div{background:transparent !important;background-color:transparent !important;background-image:none !important;}.mail-card td.mail-button a{color:#ffffff !important;background-color:#e3352b !important;background-image:linear-gradient(#e3352b,#e3352b) !important;}</style></head>' +
+    '[data-ogsc] body,[data-ogsc] .mail-bg{background:transparent !important;background-color:transparent !important;background-image:none !important;}[data-ogsc] .mail-card,[data-ogsc] .mail-card table,[data-ogsc] .mail-card tr,[data-ogsc] .mail-card td{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;}[data-ogsc] .mail-text,[data-ogsc] .mail-card p,.mail-card h1,.mail-card h2,.mail-card td{color:#000000 !important;}.mail-card p,.mail-card h1,.mail-card h2,.mail-card div{background:transparent !important;background-color:transparent !important;background-image:none !important;}.mail-card span,.mail-card font{color:#000000 !important;}.mail-card td.mail-button a{color:#ffffff !important;background-color:#e3352b !important;background-image:linear-gradient(#e3352b,#e3352b) !important;}</style></head>' +
     '<body class="mail-bg" style="margin:0;padding:0;background:transparent;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#000000;">' +
     '<table role="presentation" class="mail-bg" width="100%" cellpadding="0" cellspacing="0" style="background:transparent;padding:24px 12px;"><tr><td class="mail-bg" align="center" style="background:transparent;padding:24px 12px;">' +
     '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;' + mailBg() + 'border:1px solid #e2d5bd;border-radius:16px;overflow:hidden;">' +
@@ -286,16 +292,16 @@ function htmlMail({ heading, lines, calc, button, notes }) {
     '<img src="' + SITE + '/mail-header.png" alt="mottECOgoods　食べきれなかったら、mottECO!!" width="536" height="196" style="display:block;margin:0 auto;max-width:100%;height:auto;">' +
     '</td></tr>' +
     '<tr><td class="mail-card mail-text" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:24px 32px 8px;' + mailBg() + 'color:#000000;">' +
-    '<h1 class="mail-text" style="background:transparent;margin:0 0 20px;font-size:21px;line-height:1.5;text-align:center;color:#000000;">' + esc(heading) + "</h1>" +
+    textCell('<span style="font-size:21px;font-weight:bold;line-height:1.5;">' + esc(heading) + "</span>", "padding:0 0 20px;text-align:center;color:#000000;") +
     paras +
     (button ? buttonHtml(button.url, button.label) : "") +
-    (calc ? '<h2 class="mail-text" style="background:transparent;margin:24px 0 10px;font-size:15px;border-left:4px solid #e3352b;padding-left:10px;color:#000000;">ご注文内容</h2>' +
+    (calc ? textCell('<span style="font-size:15px;font-weight:bold;border-left:4px solid #e3352b;padding-left:10px;">ご注文内容</span>', "padding:24px 0 10px;color:#000000;") +
       '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + 'border:1px solid #e2d5bd;border-radius:10px;border-collapse:separate;overflow:hidden;">' + detailRowsHtml(calc) + "</table>" +
-      ((calc.invoice || calc.receipt) ? '<p class="mail-text" style="margin:10px 0 0;font-size:13px;color:#000000;background:transparent;">請求書、領収書は支払い後メールにて送付致します。</p>' : "") : "") +
-    (noteParas ? '<div style="background:transparent;margin-top:22px;">' + noteParas + "</div>" : "") +
+      ((calc.invoice || calc.receipt) ? textCell("請求書、領収書は支払い後メールにて送付致します。", "padding:10px 0 0;font-size:13px;line-height:1.7;color:#000000;") : "") : "") +
+    (noteParas ? '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + 'margin-top:22px;"><tr><td class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="' + mailBg() + '">' + noteParas + "</td></tr></table>" : "") +
     "</td></tr>" +
     '<tr><td class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:20px 32px 28px;border-top:1px solid #e2d5bd;text-align:center;font-size:12px;line-height:1.9;color:#000000;' + mailBg() + '">' +
-    'mottECOgoods.com<br>運営会社：the合同会社<br>埼玉県飯能市中藤下郷23-21<br>' +
+    blackText('mottECOgoods.com<br>運営会社：the合同会社<br>埼玉県飯能市中藤下郷23-21') + '<br>' +
     '<a href="mailto:' + OPERATOR_MAIL + '" style="color:#000000;">' + OPERATOR_MAIL + '</a><br>' +
     '<a href="' + SITE + '" style="color:#e3352b;">' + SITE + "</a>" +
     "</td></tr></table></td></tr></table></body></html>";
