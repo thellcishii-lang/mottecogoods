@@ -62,7 +62,9 @@ module.exports = async function handler(req, res) {
     return;
   }
   const token = (process.env.SQUARE_ACCESS_TOKEN || "").trim();
-  const locationId = (process.env.SQUARE_LOCATION_ID || "").trim();
+  let locationId = (process.env.SQUARE_LOCATION_ID || "").trim();
+  /* ロケーションIDは秘密情報ではない。環境変数に名前そのものが入っていた場合の保険。 */
+  if (!locationId || locationId === "SQUARE_LOCATION_ID") locationId = "L4F7H0S4M04TN";
   if (!token || !locationId) {
     res.status(503).json({
       error: "square_not_configured",
