@@ -235,8 +235,8 @@ function esc(s) {
 }
 function detailRowsHtml(c) {
   const row = (label, value, bold) =>
-    '<tr><td style="padding:8px 12px;border-bottom:1px solid #ece3d5;color:#6f6a60;font-size:14px;">' + esc(label) + '</td>' +
-    '<td style="padding:8px 12px;border-bottom:1px solid #ece3d5;text-align:right;font-size:14px;' + (bold ? "font-weight:bold;font-size:17px;" : "") + '">' + esc(value) + "</td></tr>";
+    '<tr><td bgcolor="#ffffff" style="padding:8px 12px;border-bottom:1px solid #ece3d5;background-color:#ffffff;color:#6f6a60;font-size:14px;">' + esc(label) + '</td>' +
+    '<td bgcolor="#ffffff" style="padding:8px 12px;border-bottom:1px solid #ece3d5;background-color:#ffffff;color:#000000;text-align:right;font-size:14px;' + (bold ? "font-weight:bold;font-size:17px;" : "") + '">' + esc(value) + "</td></tr>";
   let rows = c.items.map((i) => row(i.product.name + "　" + i.qty + i.product.unit, yen(i.amountEx) + "（税別）")).join("");
   rows += row("商品小計", yen(c.sub) + "（税別）");
   rows += row("送料区分", c.prepaid ? "送料も合わせて支払う（送料 " + yen(c.ship) + " 税別）" : "着払い（お届け時に配達員へお支払いください）");
@@ -252,26 +252,31 @@ function buttonHtml(url, label) {
     '<p style="margin:0 0 8px;text-align:center;font-size:12px;color:#6f6a60;word-break:break-all;">ボタンが押せない場合はこちら：<br><a href="' + esc(url) + '" style="color:#e3352b;">' + esc(url) + "</a></p>";
 }
 function htmlMail({ heading, lines, calc, button, notes }) {
-  const paras = (lines || []).map((l) => '<p style="margin:0 0 14px;font-size:15px;line-height:1.9;">' + esc(l) + "</p>").join("");
-  const noteParas = (notes || []).map((l) => '<p style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#3d3a33;">' + esc(l) + "</p>").join("");
-  return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
-    '<body style="margin:0;padding:0;background:#f7f1e5;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#211d18;">' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f1e5;padding:24px 12px;"><tr><td align="center">' +
-    '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #ece3d5;border-radius:16px;overflow:hidden;">' +
-    '<tr><td style="padding:28px 32px 0;text-align:center;">' +
-    '<img src="' + SITE + '/logo.png" alt="mottECOgoods.com" width="88" height="88" style="display:block;margin:0 auto 8px;">' +
-    '<div style="font-size:22px;font-weight:bold;letter-spacing:.02em;">mott<span style="color:#e3352b;">ECO</span>goods</div>' +
+  const paras = (lines || []).map((l) => '<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#000000;">' + esc(l) + "</p>").join("");
+  const noteParas = (notes || []).map((l) => '<p style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#000000;">' + esc(l) + "</p>").join("");
+  /* ダークモードでも黒く反転しないよう、light固定を宣言し背景は白で明示する。 */
+  return '<!DOCTYPE html><html lang="ja" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">' +
+    '<style>:root{color-scheme:light only;}body{background-color:#ffffff !important;}' +
+    '@media (prefers-color-scheme:dark){body,.mail-bg,.mail-card{background-color:#ffffff !important;}.mail-text{color:#000000 !important;}.mail-black{color:#000000 !important;}.mail-eco{color:#e3352b !important;}}' +
+    '[data-ogsc] body,[data-ogsc] .mail-bg,[data-ogsc] .mail-card{background-color:#ffffff !important;}[data-ogsc] .mail-text,[data-ogsc] .mail-black{color:#000000 !important;}[data-ogsc] .mail-eco{color:#e3352b !important;}</style></head>' +
+    '<body class="mail-bg" bgcolor="#ffffff" style="margin:0;padding:0;background-color:#ffffff;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#000000;">' +
+    '<table role="presentation" class="mail-bg" bgcolor="#ffffff" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;padding:24px 12px;"><tr><td class="mail-bg" bgcolor="#ffffff" align="center" style="background-color:#ffffff;">' +
+    '<table role="presentation" class="mail-card" bgcolor="#ffffff" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #ece3d5;border-radius:16px;overflow:hidden;">' +
+    '<tr><td class="mail-card" bgcolor="#ffffff" style="padding:28px 32px 0;text-align:center;background-color:#ffffff;">' +
+    '<img src="' + SITE + '/logo-mail.png" alt="mottECO" width="92" height="88" style="display:block;margin:0 auto 8px;background-color:#ffffff;">' +
+    '<div class="mail-black" style="font-size:22px;font-weight:bold;letter-spacing:.02em;color:#000000;"><span class="mail-black" style="color:#000000;">mott</span><span class="mail-eco" style="color:#e3352b;">ECO</span><span class="mail-black" style="color:#000000;">goods</span></div>' +
     '<p style="margin:6px 0 0;font-size:12px;color:#6f6a60;">食べきれなかったら、mottECO!!</p></td></tr>' +
-    '<tr><td style="padding:24px 32px 8px;">' +
-    '<h1 style="margin:0 0 20px;font-size:21px;line-height:1.5;text-align:center;">' + esc(heading) + "</h1>" +
+    '<tr><td class="mail-card mail-text" bgcolor="#ffffff" style="padding:24px 32px 8px;background-color:#ffffff;color:#000000;">' +
+    '<h1 class="mail-text" style="margin:0 0 20px;font-size:21px;line-height:1.5;text-align:center;color:#000000;">' + esc(heading) + "</h1>" +
     paras +
     (button ? buttonHtml(button.url, button.label) : "") +
-    (calc ? '<h2 style="margin:24px 0 10px;font-size:15px;border-left:4px solid #e3352b;padding-left:10px;">ご注文内容</h2>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #ece3d5;border-radius:10px;border-collapse:separate;overflow:hidden;">' + detailRowsHtml(calc) + "</table>" +
+    (calc ? '<h2 class="mail-text" style="margin:24px 0 10px;font-size:15px;border-left:4px solid #e3352b;padding-left:10px;color:#000000;">ご注文内容</h2>' +
+      '<table role="presentation" bgcolor="#ffffff" width="100%" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border:1px solid #ece3d5;border-radius:10px;border-collapse:separate;overflow:hidden;">' + detailRowsHtml(calc) + "</table>" +
       ((calc.invoice || calc.receipt) ? '<p style="margin:10px 0 0;font-size:13px;color:#6f6a60;">請求書、領収書は支払い後メールにて送付致します。</p>' : "") : "") +
     (noteParas ? '<div style="margin-top:22px;">' + noteParas + "</div>" : "") +
     "</td></tr>" +
-    '<tr><td style="padding:20px 32px 28px;border-top:1px solid #ece3d5;text-align:center;font-size:12px;line-height:1.9;color:#6f6a60;">' +
+    '<tr><td class="mail-card" bgcolor="#ffffff" style="padding:20px 32px 28px;border-top:1px solid #ece3d5;text-align:center;font-size:12px;line-height:1.9;color:#6f6a60;background-color:#ffffff;">' +
     'mottECOgoods.com<br>運営会社：the合同会社<br>埼玉県飯能市中藤下郷23-21<br>' +
     '<a href="mailto:' + OPERATOR_MAIL + '" style="color:#6f6a60;">' + OPERATOR_MAIL + '</a><br>' +
     '<a href="' + SITE + '" style="color:#e3352b;">' + SITE + "</a>" +
