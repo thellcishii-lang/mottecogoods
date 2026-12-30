@@ -325,9 +325,9 @@ document.getElementById("contact-form").addEventListener("submit", async (e) => 
 /* 注文ページ: ケース数と送料区分で合計を出し、この金額で申し込む→注文確認→Square */
 (function(){
 var PRODUCT={name:"スタートアップキット",unitEx:20000,shipEx:5000};
-/* Square決済リンクを設定すると、この内容で注文するでSquareが立ち上がる。
-   未設定の間は立ち上がらないので、その旨を出して注文内容を問い合わせへ引き継ぐ。 */
-var SQUARE_CHECKOUT_URL="";
+/* この内容で注文する→サーバー(/api/square-checkout)が注文金額でSquare決済リンクを作り、その金額でSquareが立ち上がる。
+   Square側の設定が未完了の間は立ち上がらないので、その旨を出して注文内容を問い合わせへ引き継ぐ。 */
+var PRODUCT_ID="startup-kit";
 var qtyEl=document.getElementById('qty');
 function yen(n){return '¥'+n.toLocaleString('ja-JP')}
 function calc(){
@@ -379,14 +379,23 @@ function closeConfirm(){modal.classList.remove('open');document.body.style.overf
 modal.querySelector('.modalClose').addEventListener('click',closeConfirm);
 modal.addEventListener('click',function(e){if(e.target===modal)closeConfirm()});
 addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('open'))closeConfirm()});
-document.getElementById('squareBtn').addEventListener('click',function(){
+document.getElementById('squareBtn').addEventListener('click',async function(){
   var c=calc();
-  if(SQUARE_CHECKOUT_URL){location.href=SQUARE_CHECKOUT_URL;return}
-  var r=document.getElementById('squareResult');
-  r.textContent='Square決済は設定待ちです。まだ立ち上がりません。注文内容を引き継いで問い合わせフォームを開きますので、そちらからお申し込みください。';
-  var f=document.getElementById('contact-form');
-  if(f){f.subject.value=PRODUCT.name+'の注文';f.message.value=summaryText(c)+'\n配送先をお書きください。';}
-  setTimeout(function(){closeConfirm();var b=document.querySelector('[data-contact-open]');if(b)b.click()},900);
+  var btn=this, r=document.getElementById('squareResult');
+  btn.disabled=true; r.textContent='Square決済を準備しています…';
+  try{
+    var res=await fetch('/api/square-checkout',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({product:PRODUCT_ID,qty:c.qty,prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt})});
+    var data=await res.json().catch(function(){return{}});
+    if(res.ok&&data.url){location.href=data.url;return}
+    throw new Error(data.error||'square_error');
+  }catch(e){
+    btn.disabled=false;
+    r.textContent='Square決済は設定待ちです。まだ立ち上がりません。注文内容を引き継いで問い合わせフォームを開きますので、そちらからお申し込みください。';
+    var f=document.getElementById('contact-form');
+    if(f){f.subject.value=PRODUCT.name+'の注文';f.message.value=summaryText(c)+'\n配送先をお書きください。';}
+    setTimeout(function(){closeConfirm();var b=document.querySelector('[data-contact-open]');if(b)b.click()},900);
+  }
 });
 })();
 </script>
