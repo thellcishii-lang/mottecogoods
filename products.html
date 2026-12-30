@@ -418,7 +418,7 @@ els.forEach(function(el){io.observe(el)});
 
 <script>
 // 最後はここに出した画像を全部横に流す。トップなどに使った画像と商品の画像をまぜこぜに
-// 旅館・箱・ビュッフェ・袋・レジ・キット・串焼きのピタサンド・袋の角度違い・餃子・串焼きの焼き場・キット・女の子
+// 旅館・箱・ビュッフェ・袋・レジ・キット・串焼きのピタサンド・袋の角度違い・餃子・キット・女の子
 var blinds=document.getElementById('blinds'),flowTrack=document.createElement('div');
 flowTrack.id='flowTrack';
 var flowTop=document.querySelectorAll('#full .fullImg');
@@ -429,7 +429,6 @@ var flowSrcs=[flowTop[0],document.querySelector('#imagePanel .box02Img'),
   {src:'/images/flow-pita.webp',alt:'串焼きのピタサンド'},
   {src:'/images/flow-bag-angles.webp',alt:'mottECOオリジナルクラフトバッグ'},
   {src:'/images/flow-gyoza.webp',alt:'餃子'},
-  {src:'/images/flow-grill.webp',alt:'串焼きの焼き場'},
   flowAuto[2],flowTop[3]];
 var flowPanels=[];
 flowSrcs.forEach(function(srcImg){
@@ -441,10 +440,10 @@ blinds.appendChild(flowTrack);
 // 境目ごとに上端と下端のずれ（vw）を決め、隣同士で同じ境目を共有するので隙間なく繋がる
 function layoutFlow(){
   var vw=blinds.clientWidth/100,H=blinds.clientHeight,mobile=innerWidth<=640,
-  widths=mobile?[92,78,96,74,90,80,84,76,94,72,88,98]:[78,62,84,58,80,64,72,60,76,58,70,86],
-  slants=[0,14,-9,18,-13,8,-16,10,-12,16,-8,12,0],
-  poss=['100% 50%','50% 38%','100% 100%','50% 38%','50% 50%','50% 100%','50% 65%','50% 60%','50% 35%','50% 40%','50% 100%','50% 50%'],
-  zooms=[1.08,1.14,1.05,1.18,1.1,1.03,1.06,1.08,1.1,1.12,1.03,1.12],
+  widths=mobile?[99,84,103,80,97,86,90,82,101,95,105]:[84,67,90,62,86,69,77,64,82,75,92],
+  slants=[0,14,-9,18,-13,8,-16,10,-12,-8,12,0],
+  poss=['100% 50%','50% 38%','100% 100%','50% 38%','50% 50%','50% 100%','50% 65%','50% 60%','50% 35%','50% 100%','50% 50%'],
+  zooms=[1.08,1.14,1.05,1.18,1.1,1.03,1.06,1.08,1.1,1.03,1.12],
   xs=[0];
   widths.forEach(function(w){xs.push(xs[xs.length-1]+w)});
   flowPanels.forEach(function(panel,i){
@@ -454,7 +453,7 @@ function layoutFlow(){
     panel.style.left=left+'px';panel.style.width=(right-left)+'px';
     panel.style.clipPath='polygon('+(lt-left)+'px 0,'+(rt-left)+'px 0,'+(rb-left)+'px '+H+'px,'+(lb-left)+'px '+H+'px)';
     var im=panel.querySelector('img');
-    im.style.objectPosition=poss[i];im.style.transformOrigin=((i===5||i===10)&&!mobile)?'50% 100%':'50% 50%';im.style.transform='scale('+zooms[i]+')';
+    im.style.objectPosition=poss[i];im.style.transformOrigin=((i===5||i===9)&&!mobile)?'50% 100%':'50% 50%';im.style.transform='scale('+zooms[i]+')';
   });
   flowTrack.style.width=(xs[xs.length-1]*vw)+'px';
 }
