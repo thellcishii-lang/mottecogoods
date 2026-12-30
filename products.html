@@ -74,7 +74,7 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 #textPanel{position:absolute;top:0;height:100%;width:40%;background:var(--paper);will-change:left}
 #imagePanel{position:absolute;top:0;height:100%;width:60%;overflow:hidden;will-change:left}
 #imagePanel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;will-change:opacity,transform}
-.splitText{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(18px,4.5vw,72px);opacity:0;will-change:opacity,transform}
+.splitText{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(18px,4.5vw,72px);opacity:0;will-change:opacity,transform}
 .splitText .no{font-family:"Shippori Mincho",serif;font-size:clamp(15px,2vw,20px);color:var(--sub);letter-spacing:.3em}
 .splitText .no:after{content:"";display:block;width:44px;height:1px;background:var(--ink);margin:18px 0 26px}
 .splitText h3{font-family:"Shippori Mincho",serif;font-weight:700;font-size:clamp(26px,4.6vw,56px);line-height:1.4}
@@ -114,7 +114,7 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 #blindText small{letter-spacing:.5em;font-size:11px;margin-bottom:20px}
 #blindText h2{font-family:"Shippori Mincho",serif;font-weight:700;font-size:clamp(34px,6.4vw,76px);line-height:1.4;text-shadow:0 6px 34px rgba(0,0,0,.6)}
 #blindText p{margin-top:20px;font-size:clamp(14px,2vw,18px);line-height:2;max-width:620px}
-#blindText .finalBtn{pointer-events:auto;align-self:flex-start;margin-top:30px;background:#e3352b;color:#fff;text-decoration:none;font-weight:900;font-size:16px;padding:16px 40px;border-radius:999px;transition:transform .25s}
+#blindText .finalBtn{pointer-events:none;align-self:flex-start;margin-top:30px;background:#e3352b;color:#fff;text-decoration:none;font-weight:900;font-size:16px;padding:16px 40px;border-radius:999px;transition:transform .25s}
 #blindText .finalBtn:hover{transform:translateY(-3px) scale(1.03)}
 .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(120,115,100,.25);z-index:20}
 .bar i{display:block;height:100%;width:0;background:#e3352b}
@@ -671,7 +671,7 @@ function render(){
     if(j===1)to*=secondTextIn;
     if(j===2)to*=thirdTextIn;
     if(j===3)to*=fourthTextIn;
-    texts[j].style.opacity=to;
+    texts[j].style.opacity=to;texts[j].style.pointerEvents=to>0.5?'auto':'none';
     texts[j].style.transform='translateY('+((1-to)*30)+'px)';
   }
   // 04の次、最後はここに出した画像を全部、スクラブで横に流す
@@ -687,14 +687,11 @@ function render(){
   // ブラインドの後、文字が浮かび上がる。「お店もお客様も」の最後の所は、
   // 文字が出切った後も285vh分そのまま止まってから、商品一覧へ進む
   var e=ease(seg(scrollVh,9745.4,10173.4));
-  blindText.style.opacity=e;blindText.style.transform='translateY('+((1-e)*44)+'px)';
+  blindText.style.opacity=e;blindText.querySelector('.finalBtn').style.pointerEvents=e>0.5?'auto':'none';blindText.style.transform='translateY('+((1-e)*44)+'px)';
 }
 var ticking=false;
 addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(function(){render();ticking=false})}},{passive:true});
 addEventListener('resize',function(){layoutBlind();layoutFlow();render()});render();
-document.querySelectorAll('.splitBtn').forEach(function(b){b.addEventListener('click',function(ev){
-  ev.preventDefault();
-  document.getElementById('order').scrollIntoView({behavior:'smooth'});});});
 setInterval(function(){if(autoActive&&!document.hidden){autoIdx=(autoIdx+1)%autoImgs.length;autoStarts[autoIdx]=performance.now();render()}},2400);
 </script><script>
 /* hairline: 横線→縦線の後、文字の輪郭パス長を測って1文字ずつ線で書き、塗りがふわっと入る（モンゴリ庵と同じ形） */
