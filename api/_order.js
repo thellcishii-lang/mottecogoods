@@ -182,6 +182,7 @@ function mailConfig() {
   const first = providers[0] || {};
   return { user: first.user || "", configured: providers.length > 0, providers: providers.map((p) => p.name) };
 }
+const MAIL_CREAM_BG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGP8/vEpAymAiSTVoxpGNQwpDQDC0ALtfFmuoAAAAABJRU5ErkJggg==";
 async function sendMail({ to, subject, text, html }) {
   const providers = mailProviders();
   if (!providers.length) {
@@ -196,6 +197,14 @@ async function sendMail({ to, subject, text, html }) {
       auth: { user: provider.user, pass: provider.pass },
     });
     const message = { from: provider.from, replyTo: OPERATOR_MAIL, to, subject, text, html };
+    if (html && html.includes("cid:motteco-cream-bg")) {
+      message.attachments = [{
+        filename: "mail-bg-cream.png",
+        content: Buffer.from(MAIL_CREAM_BG_BASE64, "base64"),
+        cid: "motteco-cream-bg",
+        contentDisposition: "inline",
+      }];
+    }
     try {
       const info = await transporter.sendMail(message);
       console.log("[mail] sent via " + provider.name + ": to=" + to + " subject=" + subject);
@@ -239,7 +248,7 @@ function esc(s) {
 const MAIL_CREAM = "#f7f1e5";
 const MAIL_BG_IMG = SITE + "/mail-bg-cream.png";
 function mailBg() {
-  return "background-color:" + MAIL_CREAM + ";background-image:linear-gradient(" + MAIL_CREAM + "," + MAIL_CREAM + "),url('" + MAIL_BG_IMG + "');background-repeat:repeat;";
+  return "background-color:" + MAIL_CREAM + " !important;background-image:url('cid:motteco-cream-bg'),url('" + MAIL_BG_IMG + "') !important;background-repeat:repeat !important;background-size:16px 16px !important;";
 }
 function detailRowsHtml(c) {
   const row = (label, value, bold) =>
@@ -254,23 +263,23 @@ function detailRowsHtml(c) {
   return rows;
 }
 function buttonHtml(url, label) {
-  return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto;"><tr><td bgcolor="#e3352b" style="border-radius:999px;background-color:#e3352b;background-image:linear-gradient(#e3352b,#e3352b);">' +
+  return '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px auto;"><tr><td class="mail-button" bgcolor="#e3352b" style="border-radius:999px;background-color:#e3352b;background-image:linear-gradient(#e3352b,#e3352b);">' +
     '<a href="' + esc(url) + '" style="display:inline-block;padding:16px 40px;color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;border-radius:999px;">' + esc(label) + "</a>" +
     "</td></tr></table>" +
-    '<p style="margin:0 0 8px;text-align:center;font-size:12px;color:#000000;word-break:break-all;' + mailBg() + '">ボタンが押せない場合はこちら：<br><a href="' + esc(url) + '" style="color:#e3352b;">' + esc(url) + "</a></p>";
+    '<p class="mail-card" bgcolor="' + MAIL_CREAM + '" style="margin:0 0 8px;text-align:center;font-size:12px;color:#000000;word-break:break-all;' + mailBg() + '">ボタンが押せない場合はこちら：<br><a href="' + esc(url) + '" style="color:#e3352b;">' + esc(url) + "</a></p>";
 }
 function htmlMail({ heading, lines, calc, button, notes }) {
-  const paras = (lines || []).map((l) => '<p style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#000000;' + mailBg() + '">' + esc(l) + "</p>").join("");
-  const noteParas = (notes || []).map((l) => '<p style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#000000;' + mailBg() + '">' + esc(l) + "</p>").join("");
+  const paras = (lines || []).map((l) => '<p class="mail-card" bgcolor="' + MAIL_CREAM + '" style="margin:0 0 14px;font-size:15px;line-height:1.9;color:#000000;' + mailBg() + '">' + esc(l) + "</p>").join("");
+  const noteParas = (notes || []).map((l) => '<p class="mail-card" bgcolor="' + MAIL_CREAM + '" style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#000000;' + mailBg() + '">' + esc(l) + "</p>").join("");
   /* ダークモードでも黒く反転しないよう、light固定の宣言に加え、
      全面にクリーム色の背景画像・グラデーションを重ねる。
      頭のロゴと mottECOgoods はクリーム地の画像にしてあるので、
      黒文字とロゴマークの頭がダークモードでもそのまま見える。 */
   return '<!DOCTYPE html><html lang="ja" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">' +
-    '<style>:root{color-scheme:light only;}body,.mail-bg,.mail-card{background-color:' + MAIL_CREAM + ' !important;background-image:linear-gradient(' + MAIL_CREAM + ',' + MAIL_CREAM + '),url(\'' + MAIL_BG_IMG + '\') !important;background-repeat:repeat !important;}' +
-    '@media (prefers-color-scheme:dark){body,.mail-bg,.mail-card{background-color:' + MAIL_CREAM + ' !important;background-image:linear-gradient(' + MAIL_CREAM + ',' + MAIL_CREAM + '),url(\'' + MAIL_BG_IMG + '\') !important;}.mail-text{color:#000000 !important;}}' +
-    '[data-ogsc] body,[data-ogsc] .mail-bg,[data-ogsc] .mail-card{background-color:' + MAIL_CREAM + ' !important;background-image:linear-gradient(' + MAIL_CREAM + ',' + MAIL_CREAM + '),url(\'' + MAIL_BG_IMG + '\') !important;}[data-ogsc] .mail-text{color:#000000 !important;}</style></head>' +
+    '<style>:root{color-scheme:light only;}body,.mail-bg,.mail-card,.mail-card table,.mail-card tr,.mail-card td,.mail-card div,.mail-card p,.mail-card h1,.mail-card h2{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;background-repeat:repeat !important;}' +
+    '@media (prefers-color-scheme:dark){body,.mail-bg,.mail-card,.mail-card table,.mail-card tr,.mail-card td,.mail-card div,.mail-card p,.mail-card h1,.mail-card h2{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;}.mail-text,.mail-card p,.mail-card h1,.mail-card h2,.mail-card td{color:#000000 !important;}}' +
+    '[data-ogsc] body,[data-ogsc] .mail-bg,[data-ogsc] .mail-card,[data-ogsc] .mail-card table,[data-ogsc] .mail-card tr,[data-ogsc] .mail-card td,[data-ogsc] .mail-card div,[data-ogsc] .mail-card p,[data-ogsc] .mail-card h1,[data-ogsc] .mail-card h2{background-color:' + MAIL_CREAM + ' !important;background-image:url(\'cid:motteco-cream-bg\'),url(\'' + MAIL_BG_IMG + '\') !important;background-size:16px 16px !important;}[data-ogsc] .mail-text,[data-ogsc] .mail-card p,.mail-card h1,.mail-card h2,.mail-card td{color:#000000 !important;}.mail-card td.mail-button{background-color:#e3352b !important;background-image:linear-gradient(#e3352b,#e3352b) !important;}.mail-card td.mail-button a{color:#ffffff !important;}</style></head>' +
     '<body class="mail-bg" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="margin:0;padding:0;' + mailBg() + 'font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#000000;">' +
     '<table role="presentation" class="mail-bg" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + 'padding:24px 12px;"><tr><td class="mail-bg" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" align="center" style="' + mailBg() + '">' +
     '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;' + mailBg() + 'border:1px solid #e2d5bd;border-radius:16px;overflow:hidden;">' +
@@ -278,13 +287,13 @@ function htmlMail({ heading, lines, calc, button, notes }) {
     '<img src="' + SITE + '/mail-header.png" alt="mottECOgoods　食べきれなかったら、mottECO!!" width="536" height="196" style="display:block;margin:0 auto;max-width:100%;height:auto;">' +
     '</td></tr>' +
     '<tr><td class="mail-card mail-text" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:24px 32px 8px;' + mailBg() + 'color:#000000;">' +
-    '<h1 class="mail-text" style="margin:0 0 20px;font-size:21px;line-height:1.5;text-align:center;color:#000000;">' + esc(heading) + "</h1>" +
+    '<h1 class="mail-card mail-text" bgcolor="' + MAIL_CREAM + '" style="' + mailBg() + 'margin:0 0 20px;font-size:21px;line-height:1.5;text-align:center;color:#000000;">' + esc(heading) + "</h1>" +
     paras +
     (button ? buttonHtml(button.url, button.label) : "") +
-    (calc ? '<h2 class="mail-text" style="margin:24px 0 10px;font-size:15px;border-left:4px solid #e3352b;padding-left:10px;color:#000000;">ご注文内容</h2>' +
-      '<table role="presentation" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + 'border:1px solid #e2d5bd;border-radius:10px;border-collapse:separate;overflow:hidden;">' + detailRowsHtml(calc) + "</table>" +
-      ((calc.invoice || calc.receipt) ? '<p style="margin:10px 0 0;font-size:13px;color:#000000;' + mailBg() + '">請求書、領収書は支払い後メールにて送付致します。</p>' : "") : "") +
-    (noteParas ? '<div style="margin-top:22px;">' + noteParas + "</div>" : "") +
+    (calc ? '<h2 class="mail-card mail-text" bgcolor="' + MAIL_CREAM + '" style="' + mailBg() + 'margin:24px 0 10px;font-size:15px;border-left:4px solid #e3352b;padding-left:10px;color:#000000;">ご注文内容</h2>' +
+      '<table role="presentation" class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" width="100%" cellpadding="0" cellspacing="0" style="' + mailBg() + 'border:1px solid #e2d5bd;border-radius:10px;border-collapse:separate;overflow:hidden;">' + detailRowsHtml(calc) + "</table>" +
+      ((calc.invoice || calc.receipt) ? '<p class="mail-card" bgcolor="' + MAIL_CREAM + '" style="margin:10px 0 0;font-size:13px;color:#000000;' + mailBg() + '">請求書、領収書は支払い後メールにて送付致します。</p>' : "") : "") +
+    (noteParas ? '<div class="mail-card" bgcolor="' + MAIL_CREAM + '" style="' + mailBg() + 'margin-top:22px;">' + noteParas + "</div>" : "") +
     "</td></tr>" +
     '<tr><td class="mail-card" bgcolor="' + MAIL_CREAM + '" background="' + MAIL_BG_IMG + '" style="padding:20px 32px 28px;border-top:1px solid #e2d5bd;text-align:center;font-size:12px;line-height:1.9;color:#000000;' + mailBg() + '">' +
     'mottECOgoods.com<br>運営会社：the合同会社<br>埼玉県飯能市中藤下郷23-21<br>' +
