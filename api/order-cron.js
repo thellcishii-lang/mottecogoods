@@ -55,10 +55,10 @@ module.exports = async function handler(req, res) {
         else if (r.paid && !r.alreadySent) result.mailFailed++;
       } else if (action === "reminder") {
         const mail = O.reminderMail({ name: md.customer_name, calc, linkUrl: md.payment_link_url, expiresAt });
-        const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text });
+        const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html });
         if (r.sent) {
           await O.markOrder(order, { reminder_sent: "1" });
-          await O.sendMail({ to: O.OPERATOR_MAILS, subject: "【mottECOgoods.com】未決済の確認メール送信：" + (md.customer_name || "") + " 様", text: mail.text });
+          await O.sendMail({ to: O.OPERATOR_MAILS, subject: "【mottECOgoods.com】未決済の確認メール送信：" + (md.customer_name || "") + " 様", text: mail.text, html: mail.html });
           result.reminder++;
         } else result.mailFailed++;
       } else if (action === "expire") {
@@ -68,10 +68,10 @@ module.exports = async function handler(req, res) {
           if (!del.ok) console.error("payment link delete failed", del.status, JSON.stringify(del.data).slice(0, 300));
         }
         const mail = O.expiredMail({ name: md.customer_name, calc });
-        const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text });
+        const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html });
         await O.markOrder(order, { expired: "1" });
         const op = O.operatorMail("expired", { name: md.customer_name, email: md.customer_email, calc });
-        await O.sendMail({ to: O.OPERATOR_MAILS, subject: op.subject, text: op.text });
+        await O.sendMail({ to: O.OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html });
         if (r.sent) result.expired++;
         else result.mailFailed++;
       }
