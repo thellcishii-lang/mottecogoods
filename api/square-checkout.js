@@ -61,8 +61,8 @@ module.exports = async function handler(req, res) {
     res.status(400).json({ error: "invalid_order", message: "注文内容が正しくありません。" });
     return;
   }
-  const token = process.env.SQUARE_ACCESS_TOKEN;
-  const locationId = process.env.SQUARE_LOCATION_ID;
+  const token = (process.env.SQUARE_ACCESS_TOKEN || "").trim();
+  const locationId = (process.env.SQUARE_LOCATION_ID || "").trim();
   if (!token || !locationId) {
     res.status(503).json({
       error: "square_not_configured",
@@ -102,9 +102,13 @@ module.exports = async function handler(req, res) {
     const url = data && data.payment_link && data.payment_link.url;
     if (!r.ok || !url) {
       console.error("square payment link failed", r.status, JSON.stringify(data).slice(0, 500));
+      const detail = Array.isArray(data && data.errors)
+        ? data.errors.map((e) => [e.category, e.code, e.field, e.detail].filter(Boolean).join(": ")).join(" / ").slice(0, 500)
+        : "";
       res.status(502).json({
         error: "square_error",
         message: "Square決済の開始に失敗しました。",
+        detail,
         total: order.total,
       });
       return;
