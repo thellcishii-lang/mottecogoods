@@ -72,7 +72,7 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 /* 3 2対3 */
 #split{z-index:4;opacity:0;background:var(--paper)}
 #textPanel{position:absolute;top:0;height:100%;width:40%;background:var(--paper);will-change:left}
-#imagePanel{position:absolute;top:0;height:100%;width:60%;overflow:hidden;will-change:left}
+#imagePanel{position:absolute;top:0;height:100%;width:60%;overflow:hidden;will-change:left;pointer-events:none}
 #imagePanel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;will-change:opacity,transform}
 .splitText{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(18px,4.5vw,72px);opacity:0;will-change:opacity,transform}
 .splitText .no{font-family:"Shippori Mincho",serif;font-size:clamp(15px,2vw,20px);color:var(--sub);letter-spacing:.3em}
@@ -97,8 +97,9 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
 }}
 .splitText p{margin-top:22px;font-size:clamp(13px,1.7vw,17px);line-height:2.05;color:#3d3a33}
 .splitText .en{margin-top:30px;font-size:10px;letter-spacing:.44em;color:var(--sub)}
-.splitText .splitBtn{display:inline-block;align-self:flex-start;margin-top:26px;background:var(--ink);color:#fff;text-decoration:none;font-weight:900;font-size:15px;padding:14px 34px;border-radius:999px;transition:transform .25s}
+.splitText .splitBtn{position:relative;z-index:2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:inline-block;align-self:flex-start;margin-top:26px;background:var(--ink);color:#fff;text-decoration:none;font-weight:900;font-size:15px;padding:14px 34px;border-radius:999px;transition:transform .25s}
 .splitText .splitBtn:hover{transform:translateY(-3px) scale(1.03)}
+@media(hover:none){.splitText .splitBtn:hover,#blindText .finalBtn:hover{transform:none}}
 #imagePanel img.box02Img,#imagePanel img.bag03Img{object-position:50% 38%}
 /* スタートアップは横長の実物写真。下のポスター・シールがPCで途切れないよう、下端を合わせる */
 #imagePanel img.kit04Img,#imagePanel img.kitAutoImg{object-position:50% 100%}
