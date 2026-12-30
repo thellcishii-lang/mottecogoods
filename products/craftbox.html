@@ -158,27 +158,8 @@ body{background:var(--paper);color:var(--ink);font-family:"Zen Kaku Gothic New",
       <span class="qtyCtl"><button type="button" id="qtyMinus" aria-label="減らす">−</button><input id="qty" type="number" min="1" max="999" value="1" inputmode="numeric" aria-label="ケース数"><button type="button" id="qtyPlus" aria-label="増やす">＋</button></span>
       <span class="caseAmount" id="caseAmount"></span>
     </div>
-    <div class="shipRow"><span class="shipLabel">送料区分</span>
-      <div class="shipOpts">
-        <label><input type="radio" name="shipType" value="cod" checked>着払い</label>
-        <label><input type="radio" name="shipType" value="prepaid">送料も合わせて支払う</label>
-      </div>
-    </div>
-    <div class="shipRow"><span class="shipLabel">請求書・領収書</span>
-      <div class="shipOpts">
-        <label><input type="checkbox" id="needInvoice">請求書が必要</label>
-        <label><input type="checkbox" id="needReceipt">領収書が必要</label>
-      </div>
-    </div>
-    <div class="totals">
-      <div class="row"><span>商品小計（税別）</span><span id="subTotal"></span></div>
-      <div class="row" id="shipRowAmount"><span>送料（税別）</span><span id="shipAmount"></span></div>
-      <div class="row"><span>消費税（10%）</span><span id="taxAmount"></span></div>
-      <div class="row grand"><span>合計金額（税込）</span><span id="grandTotal"></span></div>
-    </div>
-    <p class="orderNote" id="shipNote"></p>
-    <p class="orderNote">送料は一箱2,500円（税別）です。12箱以上お申し込みの方は関東圏で30,000円税別でお届け出来る場合があり、20箱でも30,000円税別にてお受け出来る場合が御座いますので、数量が多い場合はまずはお問い合わせ下さい。</p>
-    <div class="finalBtns"><button type="button" class="btnRed" id="applyBtn">この金額で申し込む</button><a class="btnPaper" href="/#order">商品一覧へ戻る</a><a class="btnPaper" href="/">トップページへ戻る</a></div>
+    <p class="orderNote">注文ページで、他の商品も選べます。送料区分と請求書・領収書の要否も、注文ページで選んでください。</p>
+    <div class="finalBtns"><a class="btnRed" id="orderBtn" href="/order?craftbox=1">注文ページへ進む →</a><a class="btnPaper" href="/#order">商品一覧へ戻る</a><a class="btnPaper" href="/">トップページへ戻る</a></div>
     <div class="otherLinks"><a href="/products/craftbag">オリジナルクラフトバッグ →</a><a href="/products/startup-kit">スタートアップキット →</a></div>
     </div></div></div>
   <div class="sceneText" id="t1"><small>02 / mottECO GOODS</small><h1>オリジナル<br>クラフトボックス</h1><p>食べきれなかったら、持ち帰る。</p></div>
@@ -225,24 +206,6 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isInter
 io.observe(f)})();
 </script>
 
-<div id="confirmModal" role="dialog" aria-modal="true" aria-label="注文確認">
-  <div class="modalPanel">
-    <button type="button" class="modalClose" aria-label="閉じる">×</button>
-    <small>ORDER CONFIRM</small>
-    <h3>注文確認</h3>
-        <div id="confirmSummary"></div>
-    <div style="display:grid;gap:12px;margin-top:22px">
-      <label style="display:grid;gap:6px;font-weight:700;font-size:14px">お名前 <input id="orderName" autocomplete="name" style="font:inherit;font-weight:500;width:100%;border:1px solid #d8cfc0;background:#fffdf9;color:inherit;padding:13px 15px;border-radius:2px;outline:none"></label>
-      <label style="display:grid;gap:6px;font-weight:700;font-size:14px">メールアドレス <input id="orderEmail" type="email" autocomplete="email" style="font:inherit;font-weight:500;width:100%;border:1px solid #d8cfc0;background:#fffdf9;color:inherit;padding:13px 15px;border-radius:2px;outline:none"></label>
-      <p style="font-size:12.5px;line-height:1.9;color:#6f6a60">お申し込み後、決済リンク付きのメールをお送りします。お申し込みから3日以内に決済をお願いいたします。期限を過ぎますと決済リンクは使えなくなり、再度お申し込みが必要になります。</p>
-    </div>
-    <div class="finalBtns">
-      <button type="button" class="btnRed" id="squareBtn">この内容で注文する</button>
-      <a class="btnPaper" id="combinedBtn" href="/order">他にも注文する</a>
-    </div>
-    <p id="squareResult" role="status"></p>
-  </div>
-</div>
 <div id="contactModal" role="dialog" aria-modal="true" aria-label="お問い合わせ・ご注文">
   <div class="modalPanel">
     <button type="button" class="modalClose" aria-label="閉じる">×</button>
@@ -337,84 +300,18 @@ document.getElementById("contact-form").addEventListener("submit", async (e) => 
 </script>
 
 <script>
-/* 注文ページ: ケース数と送料区分で合計を出し、この金額で申し込む→注文確認→Square */
+/* 注文は共通の注文ページへ。選んだ数量をそのまま引き継ぐ。 */
 (function(){
-var PRODUCT={name:"オリジナルクラフトボックス",unitEx:10000,shipEx:2500};
-/* この内容で注文する→サーバー(/api/square-checkout)が注文金額でSquare決済リンクを作り、その金額でSquareが立ち上がる。
-   Square側の設定が未完了の間は立ち上がらないので、その旨を出して注文内容を問い合わせへ引き継ぐ。 */
-var PRODUCT_ID="craftbox";
-var qtyEl=document.getElementById('qty');
-function yen(n){return '¥'+n.toLocaleString('ja-JP')}
-function calc(){
-  var qty=Math.max(1,Math.min(999,parseInt(qtyEl.value,10)||1));
-  var prepaid=document.querySelector('input[name=shipType]:checked').value==='prepaid';
-  var sub=PRODUCT.unitEx*qty, ship=prepaid?PRODUCT.shipEx*qty:0;
-  var tax=Math.floor((sub+ship)*0.10), total=sub+ship+tax;
-  return {qty:qty,prepaid:prepaid,sub:sub,ship:ship,tax:tax,total:total,invoice:document.getElementById('needInvoice').checked,receipt:document.getElementById('needReceipt').checked};
-}
+var qtyEl=document.getElementById('qty'),btn=document.getElementById('orderBtn');
 function renderOrder(){
-  var c=calc();
-  document.getElementById('caseAmount').textContent=c.qty+'ケースで '+yen(c.sub)+'（税別）';
-  document.getElementById('subTotal').textContent=yen(c.sub);
-  document.getElementById('shipRowAmount').style.display=c.prepaid?'flex':'none';
-  document.getElementById('shipAmount').textContent=yen(c.ship)+'（'+c.qty+'箱 × '+yen(PRODUCT.shipEx)+'）';
-  document.getElementById('taxAmount').textContent=yen(c.tax);
-  document.getElementById('grandTotal').textContent=yen(c.total);
-  document.getElementById('shipNote').textContent=c.prepaid
-    ?'送料も合わせてお支払いいただきます。'
-    :'送料は着払いです。お届けの時に、配達員へ送料（一箱2,500円・税別）をお支払いください。合計金額に送料は入っていません。';
-  return c;
+  var qty=Math.max(1,Math.min(999,parseInt(qtyEl.value,10)||1));
+  document.getElementById('caseAmount').textContent=qty+'ケースで ¥'+(10000*qty).toLocaleString('ja-JP')+'（税別）';
+  btn.href='/order?craftbox='+qty;
 }
 document.getElementById('qtyMinus').addEventListener('click',function(){qtyEl.value=Math.max(1,(parseInt(qtyEl.value,10)||1)-1);renderOrder()});
 document.getElementById('qtyPlus').addEventListener('click',function(){qtyEl.value=Math.min(999,(parseInt(qtyEl.value,10)||1)+1);renderOrder()});
 qtyEl.addEventListener('input',renderOrder);
-[].forEach.call(document.querySelectorAll('input[name=shipType]'),function(r){r.addEventListener('change',renderOrder)});
 renderOrder();
-var modal=document.getElementById('confirmModal');
-function summaryText(c){
-  return PRODUCT.name+' '+c.qty+'ケース／商品小計 '+yen(c.sub)+'（税別）／送料区分 '+(c.prepaid?('送料も合わせて支払う（送料 '+yen(c.ship)+' 税別）'):'着払い')+'／消費税 '+yen(c.tax)+'／合計金額 '+yen(c.total)+'（税込）／請求書 '+(c.invoice?'必要':'不要')+'／領収書 '+(c.receipt?'必要':'不要');
-}
-document.getElementById('applyBtn').addEventListener('click',function(){
-  var c=renderOrder();
-  var cb=document.getElementById('combinedBtn');if(cb)cb.href='/order?'+PRODUCT_ID+'='+c.qty+(c.prepaid?'&prepaid=1':'')+(c.invoice?'&invoice=1':'')+(c.receipt?'&receipt=1':'');
-  document.getElementById('confirmSummary').innerHTML=
-    '<div class="row"><span>商品名</span><span>'+PRODUCT.name+'</span></div>'
-    +'<div class="row"><span>数量</span><span>'+c.qty+'ケース</span></div>'
-    +'<div class="row"><span>商品小計（税別）</span><span>'+yen(c.sub)+'</span></div>'
-    +'<div class="row"><span>送料区分</span><span>'+(c.prepaid?'送料も合わせて支払う':'着払い')+'</span></div>'
-    +(c.prepaid?'<div class="row"><span>送料（税別）</span><span>'+yen(c.ship)+'</span></div>':'')
-    +'<div class="row"><span>消費税（10%）</span><span>'+yen(c.tax)+'</span></div>'
-    +'<div class="row"><span>請求書</span><span>'+(c.invoice?'必要':'不要')+'</span></div>'
-    +'<div class="row"><span>領収書</span><span>'+(c.receipt?'必要':'不要')+'</span></div>'
-    +((c.invoice||c.receipt)?'<div>請求書、領収書は支払い後メールにて送付致します。</div>':'')
-    +'<div class="row grand"><span>合計金額（税込）</span><span>'+yen(c.total)+'</span></div>';
-  document.getElementById('squareResult').textContent='';
-  modal.classList.add('open');document.body.style.overflow='hidden';
-});
-function closeConfirm(){modal.classList.remove('open');document.body.style.overflow=''}
-modal.querySelector('.modalClose').addEventListener('click',closeConfirm);
-modal.addEventListener('click',function(e){if(e.target===modal)closeConfirm()});
-addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('open'))closeConfirm()});
-document.getElementById('squareBtn').addEventListener('click',async function(){
-  var orderName=document.getElementById('orderName').value.trim(),orderEmail=document.getElementById('orderEmail').value.trim();
-  if(!orderName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderEmail)){document.getElementById('squareResult').textContent='お名前とメールアドレスを入力してください。決済リンク付きのメールをお送りします。';return}
-  var c=calc();
-  var btn=this, r=document.getElementById('squareResult');
-  btn.disabled=true; r.textContent='Square決済を準備しています…';
-  try{
-    var res=await fetch('/api/square-checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({product:PRODUCT_ID,qty:c.qty,prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt,name:orderName,email:orderEmail})});
-    var data=await res.json().catch(function(){return{}});
-    if(res.ok&&data.url){location.href=data.url;return}
-    throw new Error(data.error||'square_error');
-  }catch(e){
-    btn.disabled=false;
-    r.textContent='Square決済は設定待ちです。まだ立ち上がりません。注文内容を引き継いで問い合わせフォームを開きますので、そちらからお申し込みください。';
-    var f=document.getElementById('contact-form');
-    if(f){f.subject.value=PRODUCT.name+'の注文';f.message.value=summaryText(c)+'\n配送先をお書きください。';}
-    setTimeout(function(){closeConfirm();var b=document.querySelector('[data-contact-open]');if(b)b.click()},900);
-  }
-});
 })();
 </script>
 </body></html>

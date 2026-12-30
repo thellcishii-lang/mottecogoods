@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ja"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>合わせて注文｜mottECOgoods.com</title>
-<meta name="description" content="オリジナルクラフトボックス、オリジナルクラフトバッグ、スタートアップキットを合わせて注文できます。合計金額で1回のSquareカード決済が立ち上がります。">
+<title>ご注文｜mottECOgoods.com</title>
+<meta name="description" content="オリジナルクラフトボックス、オリジナルクラフトバッグ、スタートアップキットのご注文ページです。合計金額で1回のSquareカード決済が立ち上がります。">
 <link rel="canonical" href="https://mottecogoods.com/order">
 <link rel="icon" href="/icon.png">
 <style>
@@ -61,8 +61,8 @@ footer a{margin-right:18px}
 <body>
 <main class="wrap">
   <small class="reveal">ORDER</small>
-  <h1 class="reveal">合わせて注文</h1>
-  <p class="lead reveal">3つの商品を合わせて注文できます。各商品の数量を入れてください。合計金額で、1回のSquareカード決済が立ち上がります。</p>
+  <h1 class="reveal">ご注文</h1>
+  <p class="lead reveal">3つの商品の数量を選んでください。1つだけでも、複数でも、合計金額で1回のSquareカード決済が立ち上がります。</p>
 
   <section class="item reveal" data-item="craftbox">
     <img src="/images/product-craftbox.jpg" alt="mottECOオリジナルクラフトボックス">
@@ -133,7 +133,7 @@ footer a{margin-right:18px}
     <form id="contact-form">
       <label>お名前 <input name="name" required autocomplete="name"></label>
       <label>メールアドレス <input name="email" type="email" required autocomplete="email"></label>
-      <label>件名 <input name="subject" value="合わせて注文"></label>
+      <label>件名 <input name="subject" value="ご注文"></label>
       <label>お問い合わせ内容 <textarea name="message" required placeholder="商品名・数量・配送先などをお書きください"></textarea></label>
       <input name="website" style="display:none" tabindex="-1" autocomplete="off">
       <div class="btns"><button type="submit" class="btnRed">問い合わせする</button></div>
@@ -246,7 +246,7 @@ document.getElementById('squareBtn').addEventListener('click',async function(){
     btn.disabled=false;
     r.textContent='Square決済は設定待ちです。まだ立ち上がりません。注文内容を引き継いで問い合わせフォームを開きますので、そちらからお申し込みください。';
     var f=document.getElementById('contact-form');
-    f.subject.value='合わせて注文';f.message.value=summaryText(c)+'\n配送先をお書きください。';
+    f.subject.value='ご注文';f.message.value=summaryText(c)+'\n配送先をお書きください。';
     setTimeout(function(){closeModal(modal);document.getElementById('contactModal').classList.add('open');document.body.style.overflow='hidden'},900);
   }
 });
