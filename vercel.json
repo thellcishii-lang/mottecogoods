@@ -25,5 +25,11 @@
       "destination": "/products/startup-kit",
       "permanent": true
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/order-cron",
+      "schedule": "0 * * * *"
+    }
   ]
 }

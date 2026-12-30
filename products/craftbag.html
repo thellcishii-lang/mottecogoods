@@ -233,7 +233,12 @@ io.observe(f)})();
     <button type="button" class="modalClose" aria-label="閉じる">×</button>
     <small>ORDER CONFIRM</small>
     <h3>注文確認</h3>
-    <div id="confirmSummary"></div>
+        <div id="confirmSummary"></div>
+    <div style="display:grid;gap:12px;margin-top:22px">
+      <label style="display:grid;gap:6px;font-weight:700;font-size:14px">お名前 <input id="orderName" autocomplete="name" style="font:inherit;font-weight:500;width:100%;border:1px solid #d8cfc0;background:#fffdf9;color:inherit;padding:13px 15px;border-radius:2px;outline:none"></label>
+      <label style="display:grid;gap:6px;font-weight:700;font-size:14px">メールアドレス <input id="orderEmail" type="email" autocomplete="email" style="font:inherit;font-weight:500;width:100%;border:1px solid #d8cfc0;background:#fffdf9;color:inherit;padding:13px 15px;border-radius:2px;outline:none"></label>
+      <p style="font-size:12.5px;line-height:1.9;color:#6f6a60">お申し込み後、決済リンク付きのメールをお送りします。お申し込みから3日以内に決済をお願いいたします。期限を過ぎますと決済リンクは使えなくなり、再度お申し込みが必要になります。</p>
+    </div>
     <div class="finalBtns">
       <button type="button" class="btnRed" id="squareBtn">この内容で注文する</button>
       <a class="btnPaper" id="combinedBtn" href="/order">他にも注文する</a>
@@ -385,12 +390,14 @@ modal.querySelector('.modalClose').addEventListener('click',closeConfirm);
 modal.addEventListener('click',function(e){if(e.target===modal)closeConfirm()});
 addEventListener('keydown',function(e){if(e.key==='Escape'&&modal.classList.contains('open'))closeConfirm()});
 document.getElementById('squareBtn').addEventListener('click',async function(){
+  var orderName=document.getElementById('orderName').value.trim(),orderEmail=document.getElementById('orderEmail').value.trim();
+  if(!orderName||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderEmail)){document.getElementById('squareResult').textContent='お名前とメールアドレスを入力してください。決済リンク付きのメールをお送りします。';return}
   var c=calc();
   var btn=this, r=document.getElementById('squareResult');
   btn.disabled=true; r.textContent='Square決済を準備しています…';
   try{
     var res=await fetch('/api/square-checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({product:PRODUCT_ID,qty:c.qty,prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt})});
+      body:JSON.stringify({product:PRODUCT_ID,qty:c.qty,prepaid:c.prepaid,invoice:c.invoice,receipt:c.receipt,name:orderName,email:orderEmail})});
     var data=await res.json().catch(function(){return{}});
     if(res.ok&&data.url){location.href=data.url;return}
     throw new Error(data.error||'square_error');

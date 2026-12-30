@@ -15,11 +15,18 @@ p{font-size:15.5px}
 @media (max-width:640px){.wrap{padding:40px 18px 64px}}
 </style></head><body><div class="wrap">
 <h1>ご注文ありがとうございます。</h1>
-<p>Squareでのお支払いを受け付けました。お支払いの確認後、発送の手配を致します。</p>
+<p>Squareでのお支払いを受け付けました。決済完了のメールをお送りします。お支払いの確認後、発送の手配を致します。</p>
 <p>請求書・領収書をご希望の方は、支払い後メールにて送付致します。</p>
 <p>ご不明な点は、お問い合わせからご連絡ください。</p>
 <a class="back" href="/">トップページへ戻る</a>
 <div class="foot">運営会社：the合同会社　埼玉県飯能市中藤下郷23-21<br>
 <a href="/about">会社概要</a><a href="/legal/tokushoho">特定商取引法に基づく表記</a><a href="/legal/privacy">プライバシーポリシー</a><a href="/legal/terms">利用規約</a><br>
 &copy; mottECOgoods.com</div>
-</div></body></html>
+</div><script>
+(function(){var q=new URLSearchParams(location.search);
+var orderId=q.get('orderId')||q.get('order_id')||'',transactionId=q.get('transactionId')||q.get('transaction_id')||'';
+if(!orderId&&!transactionId)return;
+fetch('/api/order-paid-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:orderId,transactionId:transactionId})}).catch(function(){});
+})();
+</script>
+</body></html>

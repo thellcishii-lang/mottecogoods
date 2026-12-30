@@ -1,0 +1,351 @@
+/* mottECOgoods 注文メールの共通処理。
+   申し込み（決済リンク付き有難うメール）→決済完了メール→
+   未決済なら1日後に確認メール→3日で決済リンク期限切れ（再申し込み）。
+   注文の記録は Square の注文（Order）の metadata に持つ（別DBを持たない）。
+   メール送信は Zoho SMTP。環境変数（Vercelプロジェクト mottecogoods）:
+     SQUARE_ACCESS_TOKEN / SQUARE_LOCATION_ID … 既存
+     MOTTECO_MAIL_USER / MOTTECO_MAIL_PASS … info@mottecogoods.com の送信認証
+       （未設定なら INFOMAIL_USER / INFOMAIL_PASS を使う）
+     SQUARE_WEBHOOK_SIGNATURE_KEY … 任意。SquareのWebhook購読の署名キー
+     CRON_SECRET … 任意。Vercel Cron の認証
+   キー値はコードに書かない。 */
+
+const crypto = require("crypto");
+
+const PRODUCTS = {
+  craftbox: { name: "オリジナルクラフトボックス", unitEx: 10000, shipEx: 2500, unit: "ケース" },
+  craftbag: { name: "オリジナルクラフトバッグ", unitEx: 6000, shipEx: 2500, unit: "ケース" },
+  "startup-kit": { name: "スタートアップキット", unitEx: 20000, shipEx: 5000, unit: "セット" },
+};
+const SITE = "https://mottecogoods.com";
+const OPERATOR_MAIL = "info@mottecogoods.com";
+/* 運営側の受信先。お客さんへのメールと同じ内容をこちらにも送る。 */
+const OPERATOR_MAILS = ["mottecogoods@gmail.com", OPERATOR_MAIL];
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function yen(n) {
+  return "¥" + Number(n || 0).toLocaleString("ja-JP");
+}
+
+function calcOrder(body) {
+  const raw = Array.isArray(body && body.items) && body.items.length
+    ? body.items
+    : [{ product: body && body.product, qty: body && body.qty }];
+  const merged = {};
+  for (const it of raw) {
+    if (!it || !PRODUCTS[it.product]) return null;
+    const qty = parseInt(it.qty, 10);
+    if (!Number.isFinite(qty) || qty < 0 || qty > 999) return null;
+    if (qty > 0) merged[it.product] = Math.min(999, (merged[it.product] || 0) + qty);
+  }
+  const items = Object.keys(PRODUCTS)
+    .filter((id) => merged[id] > 0)
+    .map((id) => ({ id, product: PRODUCTS[id], qty: merged[id], amountEx: PRODUCTS[id].unitEx * merged[id], shipEx: PRODUCTS[id].shipEx * merged[id] }));
+  if (!items.length) return null;
+  const prepaid = body.prepaid === true;
+  const sub = items.reduce((a, i) => a + i.amountEx, 0);
+  const ship = prepaid ? items.reduce((a, i) => a + i.shipEx, 0) : 0;
+  const tax = Math.floor((sub + ship) * 0.10);
+  return {
+    items, prepaid, sub, ship, tax, total: sub + ship + tax,
+    invoice: body.invoice === true, receipt: body.receipt === true,
+  };
+}
+
+function itemsText(c) {
+  return c.items.map((i) => i.product.name + " " + i.qty + i.product.unit).join("、");
+}
+function summaryText(c) {
+  return (
+    itemsText(c) + "／商品小計 " + yen(c.sub) + "（税別）／送料区分 " +
+    (c.prepaid ? "送料も合わせて支払う（送料 " + yen(c.ship) + " 税別）" : "着払い") +
+    "／消費税 " + yen(c.tax) + "／合計金額 " + yen(c.total) + "（税込）／請求書 " +
+    (c.invoice ? "必要" : "不要") + "／領収書 " + (c.receipt ? "必要" : "不要")
+  );
+}
+function detailLines(c) {
+  const lines = c.items.map((i) => "・" + i.product.name + "　" + i.qty + i.product.unit + "　" + yen(i.amountEx) + "（税別）");
+  lines.push("商品小計：" + yen(c.sub) + "（税別）");
+  lines.push("送料区分：" + (c.prepaid ? "送料も合わせて支払う（送料 " + yen(c.ship) + " 税別）" : "着払い（お届け時に配達員へお支払いください）"));
+  lines.push("消費税：" + yen(c.tax));
+  lines.push("合計金額：" + yen(c.total) + "（税込）");
+  lines.push("請求書：" + (c.invoice ? "必要" : "不要") + "／領収書：" + (c.receipt ? "必要" : "不要"));
+  if (c.invoice || c.receipt) lines.push("請求書、領収書は支払い後メールにて送付致します。");
+  return lines;
+}
+
+function validEmail(s) {
+  return typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim()) && s.trim().length <= 254;
+}
+
+/* Square注文metadataへの記録（値は255文字まで）。 */
+function orderMetadata({ name, email, calc, linkId, linkUrl }) {
+  return {
+    motteco_order: "1",
+    customer_name: String(name || "").slice(0, 100),
+    customer_email: String(email || "").slice(0, 200),
+    items: calc.items.map((i) => i.id + ":" + i.qty).join(","),
+    prepaid: calc.prepaid ? "1" : "0",
+    invoice: calc.invoice ? "1" : "0",
+    receipt: calc.receipt ? "1" : "0",
+    total: String(calc.total),
+    payment_link_id: String(linkId || "").slice(0, 100),
+    payment_link_url: String(linkUrl || "").slice(0, 255),
+  };
+}
+/* metadataから注文内容を復元する。 */
+function calcFromMetadata(md) {
+  if (!md || md.motteco_order !== "1") return null;
+  const items = String(md.items || "").split(",").filter(Boolean).map((p) => {
+    const [product, qty] = p.split(":");
+    return { product, qty: parseInt(qty, 10) };
+  });
+  return calcOrder({ items, prepaid: md.prepaid === "1", invoice: md.invoice === "1", receipt: md.receipt === "1" });
+}
+
+function squareConfig() {
+  const token = (process.env.SQUARE_ACCESS_TOKEN || "").trim();
+  let locationId = (process.env.SQUARE_LOCATION_ID || "").trim();
+  if (!locationId || locationId === "SQUARE_LOCATION_ID") locationId = "L4F7H0S4M04TN";
+  const sandbox = process.env.SQUARE_ENVIRONMENT === "sandbox";
+  return { token, locationId, base: sandbox ? "https://connect.squareupsandbox.com" : "https://connect.squareup.com" };
+}
+async function squareFetch(path, opts) {
+  const { token, base } = squareConfig();
+  const r = await fetch(base + path, {
+    method: (opts && opts.method) || "GET",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Square-Version": "2025-04-16",
+      "Content-Type": "application/json",
+    },
+    body: opts && opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, status: r.status, data };
+}
+async function getOrder(orderId) {
+  const r = await squareFetch("/v2/orders/" + encodeURIComponent(orderId));
+  return r.ok ? r.data.order : null;
+}
+/* metadataの旗を立てる（送信済みの二重送信防止）。失敗しても処理は止めない。 */
+async function markOrder(order, patch) {
+  try {
+    const fresh = (await getOrder(order.id)) || order;
+    const r = await squareFetch("/v2/orders/" + encodeURIComponent(order.id), {
+      method: "PUT",
+      body: {
+        order: {
+          location_id: fresh.location_id,
+          version: fresh.version,
+          metadata: Object.assign({}, fresh.metadata || {}, patch),
+        },
+      },
+    });
+    if (!r.ok) console.error("order metadata update failed", r.status, JSON.stringify(r.data).slice(0, 300));
+    return r.ok;
+  } catch (e) {
+    console.error("order metadata update error", e && e.message);
+    return false;
+  }
+}
+function orderPaid(order) {
+  if (!order) return false;
+  if (Array.isArray(order.tenders) && order.tenders.length) return true;
+  const due = order.net_amount_due_money && order.net_amount_due_money.amount;
+  return order.state === "COMPLETED" && (due === 0 || due == null);
+}
+
+/* ---- メール ---- */
+function mailConfig() {
+  const user = (process.env.MOTTECO_MAIL_USER || process.env.INFOMAIL_USER || "").trim();
+  const pass = process.env.MOTTECO_MAIL_PASS || process.env.INFOMAIL_PASS || "";
+  return { user, pass, configured: !!(user && pass) };
+}
+async function sendMail({ to, subject, text }) {
+  const { user, pass, configured } = mailConfig();
+  if (!configured) {
+    console.error("[mail] skipped (mail env not set): to=" + to + " subject=" + subject);
+    return { sent: false, reason: "not_configured" };
+  }
+  const nodemailer = require("nodemailer");
+  const transporter = nodemailer.createTransport({
+    host: "smtp.zoho.jp", port: 465, secure: true, auth: { user, pass },
+  });
+  const message = {
+    from: '"mottECOgoods.com" <' + OPERATOR_MAIL + ">",
+    replyTo: OPERATOR_MAIL,
+    to, subject, text,
+  };
+  try {
+    await transporter.sendMail(message);
+    console.log("[mail] sent: to=" + to + " subject=" + subject);
+    return { sent: true };
+  } catch (e) {
+    const detail = String((e && e.message) || e);
+    const senderRejected = /553|sender.*(reject|not allowed)|from address.*not allowed|not authorized to send/i.test(detail);
+    if (senderRejected && user !== OPERATOR_MAIL) {
+      try {
+        await transporter.sendMail(Object.assign({}, message, { from: '"mottECOgoods.com" <' + user + ">" }));
+        console.error("[mail] from " + OPERATOR_MAIL + " rejected, resent as auth user: to=" + to);
+        return { sent: true, fallbackFrom: true };
+      } catch (_) {}
+    }
+    console.error("[mail] failed: to=" + to + " subject=" + subject, e);
+    return { sent: false, reason: detail };
+  }
+}
+
+const SIGN = [
+  "",
+  "────────────────────",
+  "mottECOgoods.com",
+  "運営会社：the合同会社",
+  "埼玉県飯能市中藤下郷23-21",
+  OPERATOR_MAIL,
+  SITE,
+].join("\n");
+
+function thankYouMail({ name, calc, linkUrl, expiresAt }) {
+  return {
+    subject: "【mottECOgoods.com】お申し込みありがとうございます｜決済リンクのご案内",
+    text: [
+      (name || "お客様") + " 様",
+      "",
+      "mottECOgoods.com へお申し込みいただき、ありがとうございます。",
+      "下記の決済リンクから、Squareによるクレジットカード決済をお願いいたします。",
+      "",
+      "■ 決済リンク",
+      linkUrl,
+      "",
+      "■ お申し込み内容",
+      ...detailLines(calc),
+      "",
+      "■ お支払いの期限",
+      "お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
+      "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
+      "決済が完了しましたら、決済完了のメールをお送りします。",
+      "",
+      "ご不明な点は、このメールへの返信でご連絡ください。",
+      SIGN,
+    ].join("\n"),
+  };
+}
+function paidMail({ name, calc }) {
+  return {
+    subject: "【mottECOgoods.com】決済が完了しました",
+    text: [
+      (name || "お客様") + " 様",
+      "",
+      "mottECOgoods.com での決済が完了しました。ありがとうございます。",
+      "お支払いの確認後、発送の手配を致します。ご注文から5営業日以内に発送します。",
+      "",
+      "■ ご注文内容",
+      ...detailLines(calc),
+      "",
+      "ご不明な点は、このメールへの返信でご連絡ください。",
+      SIGN,
+    ].join("\n"),
+  };
+}
+function reminderMail({ name, calc, linkUrl, expiresAt }) {
+  return {
+    subject: "【mottECOgoods.com】決済がまだ完了していません",
+    text: [
+      (name || "お客様") + " 様",
+      "",
+      "mottECOgoods.com へお申し込みいただき、ありがとうございます。",
+      "決済がまだ完了していません。下記の決済リンクからお支払いをお願いいたします。",
+      "",
+      "■ 決済リンク",
+      linkUrl,
+      "",
+      "■ お申し込み内容",
+      ...detailLines(calc),
+      "",
+      "■ お支払いの期限",
+      "お申し込みから3日以内（" + expiresAt + "まで）にお支払いください。",
+      "期限を過ぎますと決済リンクは使えなくなります。その場合は、恐れ入りますが再度お申し込みをお願いいたします。",
+      "",
+      "すでにお支払い済みの場合は、このメールは行き違いですのでご容赦ください。",
+      SIGN,
+    ].join("\n"),
+  };
+}
+function expiredMail({ name, calc }) {
+  return {
+    subject: "【mottECOgoods.com】決済リンクの期限が切れました",
+    text: [
+      (name || "お客様") + " 様",
+      "",
+      "mottECOgoods.com へお申し込みいただき、ありがとうございました。",
+      "お申し込みから3日以内に決済が完了しなかったため、決済リンクの期限が切れました。",
+      "ご希望の場合は、恐れ入りますが再度お申し込みをお願いいたします。",
+      "",
+      "■ お申し込み内容",
+      ...detailLines(calc),
+      "",
+      "再度のお申し込みはこちらです。",
+      SITE + "/order",
+      SIGN,
+    ].join("\n"),
+  };
+}
+function operatorMail(kind, { name, email, calc }) {
+  const label = { applied: "注文申し込み", paid: "決済完了", expired: "決済期限切れ" }[kind] || kind;
+  return {
+    subject: "【mottECOgoods.com】" + label + "：" + itemsText(calc) + " " + yen(calc.total),
+    text: [label, "", "お名前：" + (name || ""), "メールアドレス：" + (email || ""), "", ...detailLines(calc), SIGN].join("\n"),
+  };
+}
+
+function jstText(ms) {
+  const d = new Date(ms + 9 * 60 * 60 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getUTCFullYear() + "年" + (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+}
+
+/* 決済完了メール（webhook・完了ページ・cronの照合から共通）。
+   Square側の注文を読み直して支払い済みを確認してから送る。二重送信はmetadataの旗で防ぐ。 */
+async function sendPaidMailIfPaid(orderId) {
+  const order = await getOrder(orderId);
+  if (!order) return { ok: false, reason: "order_not_found" };
+  const md = order.metadata || {};
+  const calc = calcFromMetadata(md);
+  if (!calc) return { ok: false, reason: "not_motteco_order" };
+  if (!orderPaid(order)) return { ok: true, paid: false };
+  if (md.paid_mail_sent === "1") return { ok: true, paid: true, alreadySent: true };
+  const mail = paidMail({ name: md.customer_name, calc });
+  const r = await sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text });
+  if (r.sent) {
+    await markOrder(order, { paid_mail_sent: "1" });
+    const op = operatorMail("paid", { name: md.customer_name, email: md.customer_email, calc });
+    await sendMail({ to: OPERATOR_MAILS, subject: op.subject, text: op.text });
+  }
+  return { ok: true, paid: true, mailSent: r.sent, reason: r.reason };
+}
+
+/* cronでの判定（純粋関数）。ageMs=申し込みからの経過。 */
+function cronAction({ paid, ageMs, md }) {
+  if (paid) return md.paid_mail_sent === "1" ? "none" : "paid_mail";
+  if (md.expired === "1") return "none";
+  if (ageMs >= 3 * DAY_MS) return "expire";
+  if (ageMs >= DAY_MS && md.reminder_sent !== "1") return "reminder";
+  return "none";
+}
+
+function verifySquareSignature(rawBody, signatureHeader, signatureKey, notificationUrl) {
+  if (!rawBody || !signatureHeader || !signatureKey || !notificationUrl) return false;
+  const expected = crypto.createHmac("sha256", signatureKey).update(notificationUrl + rawBody).digest("base64");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(String(signatureHeader));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+module.exports = {
+  PRODUCTS, SITE, OPERATOR_MAIL, OPERATOR_MAILS, DAY_MS,
+  yen, calcOrder, itemsText, summaryText, detailLines, validEmail,
+  orderMetadata, calcFromMetadata, squareConfig, squareFetch, getOrder, markOrder, orderPaid,
+  mailConfig, sendMail, thankYouMail, paidMail, reminderMail, expiredMail, operatorMail,
+  jstText, sendPaidMailIfPaid, cronAction, verifySquareSignature,
+};
