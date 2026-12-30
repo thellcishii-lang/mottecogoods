@@ -255,8 +255,8 @@ function htmlMail({ heading, lines, calc, button, notes }) {
   const paras = (lines || []).map((l) => '<p style="margin:0 0 14px;font-size:15px;line-height:1.9;">' + esc(l) + "</p>").join("");
   const noteParas = (notes || []).map((l) => '<p style="margin:0 0 10px;font-size:14px;line-height:1.9;color:#3d3a33;">' + esc(l) + "</p>").join("");
   return '<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
-    '<body style="margin:0;padding:0;background:#ffffff;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#211d18;">' +
-    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:24px 12px;"><tr><td align="center">' +
+    '<body style="margin:0;padding:0;background:#f7f1e5;font-family:\'Hiragino Kaku Gothic ProN\',\'Hiragino Sans\',Meiryo,sans-serif;color:#211d18;">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f1e5;padding:24px 12px;"><tr><td align="center">' +
     '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #ece3d5;border-radius:16px;overflow:hidden;">' +
     '<tr><td style="padding:28px 32px 0;text-align:center;">' +
     '<img src="' + SITE + '/logo.png" alt="mottECOgoods.com" width="72" height="72" style="display:block;margin:0 auto 8px;">' +
