@@ -233,7 +233,7 @@ io.observe(f)})();
     <div id="confirmSummary"></div>
     <div class="finalBtns">
       <button type="button" class="btnRed" id="squareBtn">この内容で注文する</button>
-      <a class="btnPaper" href="/#order">他にも注文する</a>
+      <a class="btnPaper" id="combinedBtn" href="/order">他にも注文する</a>
     </div>
     <p id="squareResult" role="status"></p>
   </div>
@@ -371,6 +371,7 @@ function summaryText(c){
 }
 document.getElementById('applyBtn').addEventListener('click',function(){
   var c=renderOrder();
+  var cb=document.getElementById('combinedBtn');if(cb)cb.href='/order?'+PRODUCT_ID+'='+c.qty+(c.prepaid?'&prepaid=1':'')+(c.invoice?'&invoice=1':'')+(c.receipt?'&receipt=1':'');
   document.getElementById('confirmSummary').innerHTML=
     '<div class="row"><span>商品名</span><span>'+PRODUCT.name+'</span></div>'
     +'<div class="row"><span>数量</span><span>'+c.qty+'ケース</span></div>'
