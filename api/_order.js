@@ -78,7 +78,11 @@ function validEmail(s) {
   return typeof s === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim()) && s.trim().length <= 254;
 }
 
-/* Square注文metadataへの記録（値は255文字まで）。 */
+/* Square注文metadataへの記録（値は255文字まで）。
+   metadataは1注文につき最大10項目まで。送信済みの印を別項目で足すと
+   11項目になって保存できないため、印は motteco_order の値に文字で足す
+   （"1"=申し込み済み、r=未決済確認メール送信済み、e=期限切れメール送信済み、
+   p=決済完了メール送信済み）。合計金額は items から再計算できるので持たない。 */
 function orderMetadata({ name, email, calc, linkId, linkUrl }) {
   return {
     motteco_order: "1",
@@ -88,14 +92,25 @@ function orderMetadata({ name, email, calc, linkId, linkUrl }) {
     prepaid: calc.prepaid ? "1" : "0",
     invoice: calc.invoice ? "1" : "0",
     receipt: calc.receipt ? "1" : "0",
-    total: String(calc.total),
     payment_link_id: String(linkId || "").slice(0, 100),
     payment_link_url: String(linkUrl || "").slice(0, 255),
   };
 }
+function isMottecoOrder(md) {
+  return !!md && typeof md.motteco_order === "string" && md.motteco_order.startsWith("1");
+}
+/* 送信済みの印があるか。旧形式の別項目（reminder_sent等）も一応見る。 */
+function hasState(md, ch) {
+  if (!isMottecoOrder(md)) return false;
+  if (md.motteco_order.includes(ch)) return true;
+  if (ch === "r") return md.reminder_sent === "1";
+  if (ch === "e") return md.expired === "1";
+  if (ch === "p") return md.paid_mail_sent === "1";
+  return false;
+}
 /* metadataから注文内容を復元する。 */
 function calcFromMetadata(md) {
-  if (!md || md.motteco_order !== "1") return null;
+  if (!isMottecoOrder(md)) return null;
   const items = String(md.items || "").split(",").filter(Boolean).map((p) => {
     const [product, qty] = p.split(":");
     return { product, qty: parseInt(qty, 10) };
@@ -128,13 +143,17 @@ async function getOrder(orderId) {
   const r = await squareFetch("/v2/orders/" + encodeURIComponent(orderId));
   return r.ok ? r.data.order : null;
 }
-/* metadataの旗を立てる（送信済みの二重送信防止）。失敗しても処理は止めない。 */
+/* metadataを更新する（送信済みの二重送信防止）。
+   UpdateOrderは毎回新しいidempotency_keyが無いと、200が返っても
+   更新が反映されない（Square公式ドキュメント）。必ず新しいキーを付け、
+   返ってきた注文に実際に書けている事まで確認してから成功とする。 */
 async function markOrder(order, patch) {
   try {
     const fresh = (await getOrder(order.id)) || order;
     const r = await squareFetch("/v2/orders/" + encodeURIComponent(order.id), {
       method: "PUT",
       body: {
+        idempotency_key: crypto.randomUUID(),
         order: {
           location_id: fresh.location_id,
           version: fresh.version,
@@ -142,12 +161,30 @@ async function markOrder(order, patch) {
         },
       },
     });
-    if (!r.ok) console.error("order metadata update failed", r.status, JSON.stringify(r.data).slice(0, 300));
-    return r.ok;
+    if (!r.ok) {
+      console.error("order metadata update failed", r.status, JSON.stringify(r.data).slice(0, 300));
+      return false;
+    }
+    const saved = (r.data && r.data.order && r.data.order.metadata) || {};
+    const applied = Object.keys(patch).every((k) => saved[k] === patch[k]);
+    if (!applied) console.error("order metadata update not applied", order.id, JSON.stringify(patch));
+    return applied;
   } catch (e) {
     console.error("order metadata update error", e && e.message);
     return false;
   }
+}
+/* 送信済みの印（r/e/p）を motteco_order の値へ足す／外す。
+   項目数を増やさないので、既に10項目ある既存注文にも書ける。 */
+async function markState(order, add, remove) {
+  const fresh = (await getOrder(order.id)) || order;
+  const md = fresh.metadata || {};
+  if (!isMottecoOrder(md)) return false;
+  let state = md.motteco_order;
+  if (remove) state = state.replace(remove, "");
+  if (add && !state.includes(add)) state += add;
+  if (state === md.motteco_order) return true;
+  return markOrder(fresh, { motteco_order: state });
 }
 function orderPaid(order) {
   if (!order) return false;
@@ -632,23 +669,30 @@ async function sendPaidMailIfPaid(orderId) {
   const calc = calcFromMetadata(md);
   if (!calc) return { ok: false, reason: "not_motteco_order" };
   if (!orderPaid(order)) return { ok: true, paid: false };
-  if (md.paid_mail_sent === "1") return { ok: true, paid: true, alreadySent: true };
+  if (hasState(md, "p")) return { ok: true, paid: true, alreadySent: true };
+  /* 先に送信済みの印を保存し、保存できた時だけ送る（繰り返し送信の防止）。
+     メール自体が失敗したら印を外して、次回の照合で送り直す。 */
+  if (!(await markState(order, "p"))) return { ok: true, paid: true, mailSent: false, reason: "mark_failed" };
   const mail = paidMail({ name: md.customer_name, calc });
   const r = await sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
   if (r.sent) {
-    await markOrder(order, { paid_mail_sent: "1" });
     const op = operatorMail("paid", { name: md.customer_name, email: md.customer_email, calc });
     await sendMail({ to: OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html, attachments: op.attachments });
+  } else {
+    await markState(order, "", "p");
   }
   return { ok: true, paid: true, mailSent: r.sent, reason: r.reason };
 }
 
-/* cronでの判定（純粋関数）。ageMs=申し込みからの経過。 */
+/* cronでの判定（純粋関数）。ageMs=申し込みからの経過。
+   未決済確認メールは1日経過後の6時間だけを対象にする。印の保存に
+   失敗し続けても、その窓を過ぎれば送らない（繰り返し届くのを防ぐ）。
+   期限切れメールは3日経過後に対象になるので、確認メールを逃しても届く。 */
 function cronAction({ paid, ageMs, md }) {
-  if (paid) return md.paid_mail_sent === "1" ? "none" : "paid_mail";
-  if (md.expired === "1") return "none";
+  if (paid) return hasState(md, "p") ? "none" : "paid_mail";
+  if (hasState(md, "e")) return "none";
   if (ageMs >= 3 * DAY_MS) return "expire";
-  if (ageMs >= DAY_MS && md.reminder_sent !== "1") return "reminder";
+  if (ageMs >= DAY_MS && ageMs < DAY_MS + 6 * 60 * 60 * 1000 && !hasState(md, "r")) return "reminder";
   return "none";
 }
 
@@ -663,7 +707,7 @@ function verifySquareSignature(rawBody, signatureHeader, signatureKey, notificat
 module.exports = {
   PRODUCTS, SITE, OPERATOR_MAIL, OPERATOR_MAILS, DAY_MS,
   yen, calcOrder, itemsText, summaryText, detailLines, validEmail,
-  orderMetadata, calcFromMetadata, squareConfig, squareFetch, getOrder, markOrder, orderPaid,
+  orderMetadata, calcFromMetadata, isMottecoOrder, hasState, squareConfig, squareFetch, getOrder, markOrder, markState, orderPaid,
   mailConfig, sendMail, thankYouMail, paidMail, reminderMail, expiredMail, operatorMail,
   jstText, sendPaidMailIfPaid, cronAction, verifySquareSignature,
 };

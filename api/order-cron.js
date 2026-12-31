@@ -38,7 +38,7 @@ module.exports = async function handler(req, res) {
     res.status(502).json({ error: "square_error", status: search.status });
     return;
   }
-  const orders = (search.data.orders || []).filter((o) => o.metadata && o.metadata.motteco_order === "1");
+  const orders = (search.data.orders || []).filter((o) => O.isMottecoOrder(o.metadata));
   const result = { checked: orders.length, reminder: 0, expired: 0, paidMail: 0, mailFailed: 0 };
   for (const order of orders) {
     const md = order.metadata || {};
@@ -54,26 +54,35 @@ module.exports = async function handler(req, res) {
         if (r.mailSent) result.paidMail++;
         else if (r.paid && !r.alreadySent) result.mailFailed++;
       } else if (action === "reminder") {
+        /* 先に送信済みの印を保存し、保存できた時だけ送る。
+           印が保存できないまま送ると、毎時の定期処理で繰り返し届く。 */
+        if (!(await O.markState(order, "r"))) { result.mailFailed++; continue; }
         const mail = O.reminderMail({ name: md.customer_name, calc, linkUrl: md.payment_link_url, expiresAt });
         const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
         if (r.sent) {
-          await O.markOrder(order, { reminder_sent: "1" });
           await O.sendMail({ to: O.OPERATOR_MAILS, subject: "【mottECOgoods.com】未決済の確認メール送信：" + (md.customer_name || "") + " 様", text: mail.text, html: mail.html, attachments: mail.attachments });
           result.reminder++;
-        } else result.mailFailed++;
+        } else {
+          await O.markState(order, "", "r");
+          result.mailFailed++;
+        }
       } else if (action === "expire") {
         /* 決済リンクを削除して使えなくする（再申し込みが必要な形）。 */
         if (md.payment_link_id) {
           const del = await O.squareFetch("/v2/online-checkout/payment-links/" + encodeURIComponent(md.payment_link_id), { method: "DELETE" });
           if (!del.ok) console.error("payment link delete failed", del.status, JSON.stringify(del.data).slice(0, 300));
         }
+        if (!(await O.markState(order, "e"))) { result.mailFailed++; continue; }
         const mail = O.expiredMail({ name: md.customer_name, calc });
         const r = await O.sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
-        await O.markOrder(order, { expired: "1" });
-        const op = O.operatorMail("expired", { name: md.customer_name, email: md.customer_email, calc });
-        await O.sendMail({ to: O.OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html, attachments: op.attachments });
-        if (r.sent) result.expired++;
-        else result.mailFailed++;
+        if (r.sent) {
+          const op = O.operatorMail("expired", { name: md.customer_name, email: md.customer_email, calc });
+          await O.sendMail({ to: O.OPERATOR_MAILS, subject: op.subject, text: op.text, html: op.html, attachments: op.attachments });
+          result.expired++;
+        } else {
+          await O.markState(order, "", "e");
+          result.mailFailed++;
+        }
       }
     } catch (e) {
       console.error("order cron item failed", order.id, e && e.message);
