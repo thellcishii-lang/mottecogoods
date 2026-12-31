@@ -7,6 +7,11 @@
 const O = require("./_order");
 
 module.exports = async function handler(req, res) {
+  /* 緊急停止中（2027-01-01）：未決済メールが繰り返し届いたため、
+     定期実行の登録を外したうえで、ここでも何も送らない。
+     再開する時はこの停止を外し、vercel.json の crons も戻す。 */
+  res.status(200).json({ disabled: true });
+  return;
   const secret = (process.env.CRON_SECRET || "").trim();
   const auth = String(req.headers.authorization || "");
   const isCron = /vercel-cron/i.test(String(req.headers["user-agent"] || ""));
