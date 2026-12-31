@@ -26,6 +26,12 @@
       "permanent": true
     }
   ],
+  "crons": [
+    {
+      "path": "/api/order-cron",
+      "schedule": "0 * * * *"
+    }
+  ],
   "functions": {
     "api/*.js": {
       "includeFiles": "api/_fonts/**"
