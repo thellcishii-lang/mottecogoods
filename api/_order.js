@@ -146,45 +146,101 @@ async function getOrder(orderId) {
 /* metadataを更新する（送信済みの二重送信防止）。
    UpdateOrderは毎回新しいidempotency_keyが無いと、200が返っても
    更新が反映されない（Square公式ドキュメント）。必ず新しいキーを付け、
-   返ってきた注文に実際に書けている事まで確認してから成功とする。 */
+   返ってきた注文に実際に書けている事まで確認してから成功とする。
+   versionは読み取った注文のものをそのまま使う。読み直して最新版に
+   上書きすると、同時実行した2つの処理が両方とも「書けた」になって
+   メールが2通出る。Squareは古いversionの更新を弾くので、先に書けた
+   処理だけが成功する形にする。 */
+async function putOrderMetadata(snapshot, patch) {
+  const r = await squareFetch("/v2/orders/" + encodeURIComponent(snapshot.id), {
+    method: "PUT",
+    body: {
+      idempotency_key: crypto.randomUUID(),
+      order: {
+        location_id: snapshot.location_id,
+        version: snapshot.version,
+        metadata: Object.assign({}, snapshot.metadata || {}, patch),
+      },
+    },
+  });
+  const errors = (r.data && r.data.errors) || [];
+  const versionMismatch = r.status === 409 || errors.some((e) => /VERSION_MISMATCH|CONFLICT/i.test(String(e.code || "")));
+  if (!r.ok) {
+    if (!versionMismatch) console.error("order metadata update failed", r.status, JSON.stringify(r.data).slice(0, 300));
+    return { ok: false, applied: false, versionMismatch };
+  }
+  const saved = (r.data && r.data.order && r.data.order.metadata) || {};
+  const applied = Object.keys(patch).every((k) => saved[k] === patch[k]);
+  if (!applied) console.error("order metadata update not applied", snapshot.id, JSON.stringify(patch));
+  return { ok: true, applied, versionMismatch: false };
+}
 async function markOrder(order, patch) {
   try {
-    const fresh = (await getOrder(order.id)) || order;
-    const r = await squareFetch("/v2/orders/" + encodeURIComponent(order.id), {
-      method: "PUT",
-      body: {
-        idempotency_key: crypto.randomUUID(),
-        order: {
-          location_id: fresh.location_id,
-          version: fresh.version,
-          metadata: Object.assign({}, fresh.metadata || {}, patch),
-        },
-      },
-    });
-    if (!r.ok) {
-      console.error("order metadata update failed", r.status, JSON.stringify(r.data).slice(0, 300));
-      return false;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const fresh = (await getOrder(order.id)) || (attempt === 0 ? order : null);
+      if (!fresh) return false;
+      const md = fresh.metadata || {};
+      if (Object.keys(patch).every((k) => md[k] === patch[k])) return true;
+      const r = await putOrderMetadata(fresh, patch);
+      if (r.applied) return true;
+      if (!r.versionMismatch) return false;
+      /* 他の処理が先に書いた。読み直して、目的の値になっていれば成功、
+         なっていなければ最新版の上に書き直す。 */
     }
-    const saved = (r.data && r.data.order && r.data.order.metadata) || {};
-    const applied = Object.keys(patch).every((k) => saved[k] === patch[k]);
-    if (!applied) console.error("order metadata update not applied", order.id, JSON.stringify(patch));
-    return applied;
+    return false;
   } catch (e) {
     console.error("order metadata update error", e && e.message);
     return false;
   }
 }
+/* 送信済みの印（r/e/p）を付ける権利を取る。同時実行しても、印を
+   無い状態から有る状態へ変えられた処理だけが true になる。
+   既に印がある場合と、他の処理が先に付けた場合は false で、送らない。 */
+async function claimState(order, ch) {
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const fresh = (await getOrder(order.id)) || (attempt === 0 ? order : null);
+      if (!fresh) return false;
+      const md = fresh.metadata || {};
+      if (!isMottecoOrder(md)) return false;
+      if (hasState(md, ch)) return false;
+      const state = md.motteco_order + ch;
+      const r = await putOrderMetadata(fresh, { motteco_order: state });
+      if (r.applied) return true;
+      if (!r.versionMismatch) return false;
+      /* 版数が進んだ＝他の処理が書いた。読み直し、同じ印が付いて
+         いれば送らない。別の印が付いただけなら、その上に付け直す。 */
+    }
+    return false;
+  } catch (e) {
+    console.error("order state claim error", e && e.message);
+    return false;
+  }
+}
 /* 送信済みの印（r/e/p）を motteco_order の値へ足す／外す。
-   項目数を増やさないので、既に10項目ある既存注文にも書ける。 */
+   項目数を増やさないので、既に10項目ある既存注文にも書ける。
+   足す場合は claimState で、先に付けた処理だけが送れる形にする。 */
 async function markState(order, add, remove) {
-  const fresh = (await getOrder(order.id)) || order;
-  const md = fresh.metadata || {};
-  if (!isMottecoOrder(md)) return false;
-  let state = md.motteco_order;
-  if (remove) state = state.replace(remove, "");
-  if (add && !state.includes(add)) state += add;
-  if (state === md.motteco_order) return true;
-  return markOrder(fresh, { motteco_order: state });
+  if (add && !remove) return claimState(order, add);
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const fresh = (await getOrder(order.id)) || (attempt === 0 ? order : null);
+      if (!fresh) return false;
+      const md = fresh.metadata || {};
+      if (!isMottecoOrder(md)) return false;
+      let state = md.motteco_order;
+      if (remove) state = state.replace(remove, "");
+      if (add && !state.includes(add)) state += add;
+      if (state === md.motteco_order) return true;
+      const r = await putOrderMetadata(fresh, { motteco_order: state });
+      if (r.applied) return true;
+      if (!r.versionMismatch) return false;
+    }
+    return false;
+  } catch (e) {
+    console.error("order state update error", e && e.message);
+    return false;
+  }
 }
 function orderPaid(order) {
   if (!order) return false;
@@ -672,7 +728,11 @@ async function sendPaidMailIfPaid(orderId) {
   if (hasState(md, "p")) return { ok: true, paid: true, alreadySent: true };
   /* 先に送信済みの印を保存し、保存できた時だけ送る（繰り返し送信の防止）。
      メール自体が失敗したら印を外して、次回の照合で送り直す。 */
-  if (!(await markState(order, "p"))) return { ok: true, paid: true, mailSent: false, reason: "mark_failed" };
+  if (!(await markState(order, "p"))) {
+    const again = await getOrder(orderId);
+    if (again && hasState(again.metadata || {}, "p")) return { ok: true, paid: true, alreadySent: true };
+    return { ok: true, paid: true, mailSent: false, reason: "mark_failed" };
+  }
   const mail = paidMail({ name: md.customer_name, calc });
   const r = await sendMail({ to: md.customer_email, subject: mail.subject, text: mail.text, html: mail.html, attachments: mail.attachments });
   if (r.sent) {
@@ -707,7 +767,7 @@ function verifySquareSignature(rawBody, signatureHeader, signatureKey, notificat
 module.exports = {
   PRODUCTS, SITE, OPERATOR_MAIL, OPERATOR_MAILS, DAY_MS,
   yen, calcOrder, itemsText, summaryText, detailLines, validEmail,
-  orderMetadata, calcFromMetadata, isMottecoOrder, hasState, squareConfig, squareFetch, getOrder, markOrder, markState, orderPaid,
+  orderMetadata, calcFromMetadata, isMottecoOrder, hasState, squareConfig, squareFetch, getOrder, markOrder, markState, claimState, orderPaid,
   mailConfig, sendMail, thankYouMail, paidMail, reminderMail, expiredMail, operatorMail,
   jstText, sendPaidMailIfPaid, cronAction, verifySquareSignature,
 };
